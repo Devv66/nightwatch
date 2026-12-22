@@ -1,34 +1,60 @@
-import { execFileSync, execSync } from 'node:child_process';
-import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { accessSync, constants } from 'node:fs';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { childEnv, npmCommand } from './exec-utils.js';
 
-function resolveTirionBinary() {
-  const fromEnv = process.env.TIRION_BIN;
-  if (fromEnv) return fromEnv;
-  const home = process.env.HOME || process.env.USERPROFILE;
-  if (home) {
-    const candidate = join(home, '.local', 'bin', 'tirion');
-    try {
-      execSync(`[ -x "${candidate}" ]`, { stdio: 'ignore' });
-      return candidate;
-    } catch {
-      // not executable here; fall through to PATH
-    }
-  }
-  return 'tirion';
-}
-
-export function isTirionAvailable() {
-  const binary = resolveTirionBinary();
+function isExecutable(path) {
   try {
-    execSync(binary + ' --help', { stdio: 'pipe', encoding: 'utf8' });
+    accessSync(path, constants.X_OK);
     return true;
   } catch {
     return false;
   }
 }
 
+// Only absolute, executable paths are accepted. The previous implementation
+// interpolated the candidate into a shell string and fell back to a bare
+// 'tirion' PATH lookup, both of which let a crafted environment or PATH
+// substitute an arbitrary binary.
+function resolveTirionBinary() {
+  const fromEnv = process.env.TIRION_BIN;
+  if (fromEnv && isAbsolute(fromEnv) && isExecutable(fromEnv)) return fromEnv;
+  const home = process.env.HOME || process.env.USERPROFILE;
+  if (home && isAbsolute(home)) {
+    const candidate = join(home, '.local', 'bin', 'tirion');
+    if (isExecutable(candidate)) return candidate;
+  }
+  return null;
+}
+
+export function isTirionAvailable() {
+  const binary = resolveTirionBinary();
+  if (!binary) return false;
+  try {
+    execFileSync(binary, ['--help'], {
+      stdio: 'pipe',
+      encoding: 'utf8',
+      timeout: 30 * 1000,
+      env: childEnv(),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// A finding comes from scanning an untrusted target, so its file path must
+// stay inside that target before it is handed to Tirion as an edit target.
+export function findingFileInsideTarget(finding, target) {
+  if (!finding || typeof finding.file !== 'string' || finding.file.length === 0) return false;
+  if (isAbsolute(finding.file)) return false;
+  const rel = relative(resolve(target), resolve(target, finding.file));
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`);
+}
+
 export function runTirionFix(finding, target) {
   const binary = resolveTirionBinary();
+  if (!binary) return { ok: false, error: 'tirion binary not found at an absolute path', output: '' };
   const prompt =
     `Fix the following finding in the target repository: ${JSON.stringify(finding, null, 2)}. ` +
     `File to edit: ${finding.file}. ` +
@@ -44,7 +70,7 @@ export function runTirionFix(finding, target) {
         encoding: 'utf8',
         maxBuffer: 10 * 1024 * 1024,
         timeout: 120 * 1000,
-        env: { ...process.env },
+        env: childEnv(['FREEAI_TOKEN', 'FREEAITOKENS_TOKEN', 'TIRION_BIN']),
       },
     );
     return { ok: true, output };
@@ -55,11 +81,14 @@ export function runTirionFix(finding, target) {
 
 export function runTargetTests(target) {
   try {
-    const output = execFileSync('npm', ['test'], {
+    const npm = npmCommand(['test']);
+    if (!npm) throw new Error('npm binary not found at an absolute path');
+    const output = execFileSync(npm.command, npm.args, {
       cwd: target,
       encoding: 'utf8',
       maxBuffer: 10 * 1024 * 1024,
-      env: { ...process.env },
+      timeout: 180 * 1000,
+      env: childEnv(['CI', 'NODE_ENV']),
     });
     return { ok: true, output };
   } catch (error) {
@@ -78,6 +107,11 @@ export async function fixFinding(finding, target, logger) {
   if (finding.fixClassification !== 'safe') {
     logger.step('fix-unsafe-skipped', { findingId: finding.id });
     return { fixed: false, reason: 'unsafe finding, not auto-fixed', tirionAvailable: true };
+  }
+
+  if (!findingFileInsideTarget(finding, target)) {
+    logger.step('fix-unsafe-path-skipped', { findingId: finding.id });
+    return { fixed: false, reason: 'finding file path escapes the target, not auto-fixed', tirionAvailable: true };
   }
 
   const tirionAvailable = isTirionAvailable();

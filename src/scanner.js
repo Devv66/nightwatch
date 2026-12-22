@@ -1,12 +1,30 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, resolve, relative, dirname } from 'node:path';
+import { join, resolve, relative, dirname, sep } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { childEnv, npmCommand } from './exec-utils.js';
 
 const MARKDOWN_EXTENSIONS = new Set(['.md', '.markdown']);
+const MAX_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_MARKDOWN_FILES = 500;
+const MAX_WALK_DEPTH = 12;
+const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git']);
+
+function readTextFileCapped(path) {
+  const { size } = statSync(path);
+  if (size > MAX_FILE_BYTES) {
+    throw new Error(`file too large to scan safely: ${path}`);
+  }
+  return readFileSync(path, 'utf8');
+}
+
+function isInsideDirectory(directory, path) {
+  const rel = relative(resolve(directory), resolve(path));
+  return rel === '' || (!rel.startsWith(`..${sep}`) && rel !== '..');
+}
 
 export function readPackage(target) {
   const packagePath = join(target, 'package.json');
-  return JSON.parse(readFileSync(packagePath, 'utf8'));
+  return JSON.parse(readTextFileCapped(packagePath));
 }
 
 function readLockfile(target) {
@@ -17,7 +35,7 @@ function readLockfile(target) {
   ];
   for (const candidate of candidates) {
     try {
-      return { path: candidate, text: readFileSync(candidate, 'utf8') };
+      return { path: candidate, text: readTextFileCapped(candidate) };
     } catch (error) {
       if (error.code === 'ENOENT') continue;
       throw error;
@@ -46,17 +64,33 @@ function installedVersionFromLock(lock, dependencyName) {
     }
   }
   if (path.endsWith('yarn.lock')) {
-    const match = text.match(new RegExp(`^"${escapeRegExp(dependencyName)}@[^"]+"\\s*$`, 'm'));
-    if (match) {
-      const versionMatch = text.match(/^\s*version\s+"([^"]+)"/m);
-      return versionMatch ? versionMatch[1] : null;
-    }
+    return yarnLockVersion(text, dependencyName);
   }
   return null;
 }
 
-function escapeRegExp(string) {
-  return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Line-based yarn.lock parsing. The previous regular expressions could take
+// super-linear time on a crafted lockfile (SonarQube flagged both), and the
+// version lookup also returned the first version in the file rather than the
+// version belonging to the matched entry.
+export function yarnLockVersion(text, dependencyName) {
+  const headerPrefix = `"${dependencyName}@`;
+  let inEntry = false;
+  for (const line of text.split('\n')) {
+    if (line.startsWith(headerPrefix)) {
+      inEntry = true;
+      continue;
+    }
+    if (!inEntry) continue;
+    if (line.trim() === '') return null;
+    const trimmed = line.trim();
+    if (trimmed.startsWith('version ')) {
+      const value = trimmed.slice('version '.length).trim();
+      return value.replace(/^"|"$/g, '') || null;
+    }
+    if (!line.startsWith(' ') && !line.startsWith('\t')) return null;
+  }
+  return null;
 }
 
 async function satisfies(range, version) {
@@ -76,10 +110,14 @@ export async function checkOutdatedDependencies(target) {
 
   let npmOutdatedResults = null;
   try {
-    const output = execFileSync('npm', ['outdated', '--json'], {
+    const npm = npmCommand(['outdated', '--json', '--ignore-scripts']);
+    if (!npm) throw new Error('npm binary not found at an absolute path');
+    const output = execFileSync(npm.command, npm.args, {
       cwd: target,
       encoding: 'utf8',
       maxBuffer: 10 * 1024 * 1024,
+      timeout: 60 * 1000,
+      env: childEnv(),
     });
     npmOutdatedResults = JSON.parse(output || '{}');
   } catch {
@@ -122,7 +160,8 @@ export async function checkOutdatedDependencies(target) {
 
 export function listMarkdownFiles(target) {
   const results = [];
-  function walk(directory) {
+  function walk(directory, depth) {
+    if (depth > MAX_WALK_DEPTH || results.length >= MAX_MARKDOWN_FILES) return;
     let entries;
     try {
       entries = readdirSync(directory, { withFileTypes: true });
@@ -130,15 +169,19 @@ export function listMarkdownFiles(target) {
       return;
     }
     for (const entry of entries) {
+      if (results.length >= MAX_MARKDOWN_FILES) return;
+      // Never follow symlinks: a crafted target could point the scanner at
+      // files outside the repository.
+      if (entry.isSymbolicLink()) continue;
       const full = join(directory, entry.name);
       if (entry.isDirectory()) {
-        walk(full);
-      } else if (MARKDOWN_EXTENSIONS.has(extensionOf(entry.name).toLowerCase())) {
+        if (!SKIPPED_DIRECTORIES.has(entry.name)) walk(full, depth + 1);
+      } else if (entry.isFile() && MARKDOWN_EXTENSIONS.has(extensionOf(entry.name).toLowerCase())) {
         results.push(full);
       }
     }
   }
-  walk(target);
+  walk(target, 0);
   return results;
 }
 
@@ -147,19 +190,45 @@ function extensionOf(fileName) {
   return dot === -1 ? '' : fileName.slice(dot);
 }
 
-const LINK_RE = /\[([^\]]*)\]\(([^)]+)\)/g;
+// Linear-time markdown link extraction. The previous global regular
+// expression could take super-linear time on crafted markdown with many
+// unmatched brackets (flagged by SonarQube).
+export function extractMarkdownLinks(text) {
+  const links = [];
+  let cursor = 0;
+  while (cursor < text.length) {
+    const open = text.indexOf('[', cursor);
+    if (open === -1) break;
+    const labelEnd = text.indexOf('](', open + 1);
+    if (labelEnd === -1) break;
+    const targetEnd = text.indexOf(')', labelEnd + 2);
+    if (targetEnd === -1) break;
+    const label = text.slice(open + 1, labelEnd);
+    const linkTarget = text.slice(labelEnd + 2, targetEnd).trim();
+    if (label.length <= 500 && linkTarget.length > 0 && linkTarget.length <= 2000) {
+      links.push({ label, target: linkTarget });
+    }
+    cursor = targetEnd + 1;
+  }
+  return links;
+}
 
 export function checkBrokenLinks(target) {
   const findings = [];
   const markdownFiles = listMarkdownFiles(target);
   for (const filePath of markdownFiles) {
-    const text = readFileSync(filePath, 'utf8');
-    let match;
-    while ((match = LINK_RE.exec(text)) !== null) {
-      const linkTarget = match[2];
+    let text;
+    try {
+      text = readTextFileCapped(filePath);
+    } catch {
+      continue;
+    }
+    for (const { label, target: linkTarget } of extractMarkdownLinks(text)) {
       if (linkTarget.startsWith('http://') || linkTarget.startsWith('https://')) continue;
       if (linkTarget.startsWith('mailto:') || linkTarget.startsWith('#')) continue;
       const linkPath = resolve(dirname(filePath), linkTarget.split('#')[0].split('?')[0]);
+      // Relative links must stay inside the target; never stat outside paths.
+      if (!isInsideDirectory(target, linkPath)) continue;
       let exists = false;
       try {
         exists = statSync(linkPath).isFile() || statSync(linkPath).isDirectory();
@@ -168,10 +237,10 @@ export function checkBrokenLinks(target) {
       }
       if (!exists) {
         findings.push({
-          id: `link-broken-${relative(target, filePath)}-${match[2]}`,
+          id: `link-broken-${relative(target, filePath)}-${linkTarget}`,
           severity: 'low',
           file: relative(target, filePath),
-          evidence: `broken relative link [${match[1]}](${match[2]})`,
+          evidence: `broken relative link [${label}](${linkTarget})`,
           fixClassification: 'safe',
         });
       }
@@ -187,7 +256,7 @@ export function checkReadmeCommands(target) {
   const readmePath = join(target, 'README.md');
   let readmeText;
   try {
-    readmeText = readFileSync(readmePath, 'utf8');
+    readmeText = readTextFileCapped(readmePath);
   } catch (error) {
     if (error.code === 'ENOENT') return findings;
     throw error;

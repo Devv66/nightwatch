@@ -87,8 +87,12 @@ async function main() {
 
   if (command === 'night') {
     await runNightMode(argv);
-  } else {
+  } else if (command === 'scan') {
     await runScanOnce(argv);
+  } else {
+    console.error(`Unknown command: ${command}`);
+    console.error('Usage: npm run night -- [scan|night] [--target <path>] [--hours <n>] [--interval-minutes <n>] [--minutes <n>]');
+    process.exitCode = 2;
   }
 }
 

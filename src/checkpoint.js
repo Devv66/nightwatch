@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
 
 export class Checkpoint {
@@ -20,7 +20,12 @@ export class Checkpoint {
 
   write(state) {
     const payload = JSON.stringify(state, null, 2);
-    writeFileSync(this.statePath, payload);
+    writeFileSync(this.statePath, payload, { mode: 0o600 });
+    try {
+      chmodSync(this.statePath, 0o600);
+    } catch {
+      // best effort on filesystems without POSIX permissions
+    }
     return state;
   }
 

@@ -29,7 +29,10 @@ export class Logger {
   }
 
   writeLine(message) {
-    const line = `[${this.timestamp()}] ${message}\n`;
+    // Strip CR/LF so untrusted text (errors, file names) cannot forge
+    // extra log lines.
+    const safe = String(message).replace(/[\r\n]+/g, ' ');
+    const line = `[${this.timestamp()}] ${safe}\n`;
     appendFileSync(this.logPath, line);
     if (this.stream) {
       this.stream.write(line);

@@ -61,9 +61,12 @@ export function buildScanTool({ checkpoint, target }) {
       },
       required: ['target'],
     },
-    execute: async ({ target: t }) => {
-      const findings = await scan(t);
-      mergeFindingsIntoCheckpoint(checkpoint, findings, t);
+    execute: async () => {
+      // Ignore any caller-supplied target: the tool must only ever scan the
+      // repository the operator configured, never an arbitrary path an
+      // agent (or injected prompt) asks for.
+      const findings = await scan(target);
+      mergeFindingsIntoCheckpoint(checkpoint, findings, target);
       return { findings };
     },
   });

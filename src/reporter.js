@@ -11,6 +11,7 @@ function escapeHtml(text) {
 }
 
 export function buildMarkdownReport(state) {
+  state = state || { target: '(unknown)', findings: [] };
   const lines = [];
   lines.push('# NightWatch Morning Report');
   lines.push(`Generated: ${new Date().toISOString()}`);
@@ -65,6 +66,7 @@ export function buildMarkdownReport(state) {
 }
 
 export function buildHtmlReport(state) {
+  state = state || { target: '(unknown)', findings: [] };
   const accent = '#2563eb';
   const fixedCount = (state.fixedFindingIds || []).length;
   const failedCount = (state.failedFindingIds || []).length;

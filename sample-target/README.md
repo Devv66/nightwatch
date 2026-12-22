@@ -7,4 +7,3 @@ npm run dev
 
 ## Links
 
-See the [missing page](./nonexistent.md) for details.
