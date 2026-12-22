@@ -1,0 +1,13 @@
+{
+  "name": "sample-target",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Sample app with seeded drift for NightWatch demo",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "lodash": "^3.10.1"
+  }
+}

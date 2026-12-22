@@ -1,0 +1,16 @@
+{
+  "name": "nightwatch",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "NightWatch: a dependency and docs drift night crew for the WeMakeDevs Night Shift hackathon (built with Tirion, runs on Omega).",
+  "scripts": {
+    "test": "node --test",
+    "night": "node src/cli.js night"
+  },
+  "dependencies": {
+    "@future-agi/omega-core": "^1.9.0",
+    "@future-agi/omega-sdk": "^1.9.0",
+    "@future-agi/omega-memory": "^1.9.0",
+    "semver": "^7.6.0"
+  }
+}
