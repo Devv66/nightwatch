@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "target": "./sample-target",
+  "startedAt": "2026-12-23T01:02:10.616Z",
+  "lastStep": null,
+  "findings": [
+    {
+      "id": "dep-outdated-lodash",
+      "severity": "medium",
+      "file": "package.json",
+      "evidence": "package.json declares lodash@^4.17.20; lockfile shows installed 3.10.1; installed 3.10.1 does not satisfy ^4.17.20",
+      "fixClassification": "safe",
+      "foundAt": "2026-12-23T01:03:11.194Z",
+      "status": "fixed"
+    },
+    {
+      "id": "link-broken-README.md-./nonexistent.md",
+      "severity": "low",
+      "file": "README.md",
+      "evidence": "broken relative link [missing page](./nonexistent.md)",
+      "fixClassification": "safe",
+      "foundAt": "2026-12-23T01:03:11.194Z",
+      "status": "fixed"
+    },
+    {
+      "id": "readme-missing-script-dev",
+      "severity": "medium",
+      "file": "README.md",
+      "evidence": "README references `npm run dev` but package.json has no `dev` script",
+      "fixClassification": "unsafe",
+      "foundAt": "2026-12-23T01:03:11.194Z",
+      "status": "open"
+    }
+  ],
+  "completedFindingIds": [
+    "dep-outdated-lodash",
+    "link-broken-README.md-./nonexistent.md"
+  ],
+  "fixedFindingIds": [
+    "dep-outdated-lodash",
+    "link-broken-README.md-./nonexistent.md"
+  ],
+  "failedFindingIds": [],
+  "needsAttentionFindingIds": [],
+  "tirionAvailable": true,
+  "reportWritten": false
+}

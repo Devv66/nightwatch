@@ -8,7 +8,7 @@ of rot: npm dependencies that no longer match their ranges (and that npm reports
 as outdated), and README/docs that have drifted away from the code (commands that
 do not exist, broken relative links). A fixer agent takes safe findings one at a
 time, hands the fix to Tirion via `tirion --prompt`, and only marks a finding fixed
-when the target repo's tests pass. Everything is checkpointed to disk so a restarted
+after the target repo's tests pass and a rescan no longer detects it. Everything is checkpointed to disk so a restarted
 process picks up where it left off instead of redoing finished work.
 
 ## Setup
@@ -30,6 +30,16 @@ process picks up where it left off instead of redoing finished work.
 3. Make sure `tirion` is on your PATH (or `npm install -g tirion`). If Tirion is
    not available, the fixer records that honestly and safe findings stay open
    with a "needs attention" report entry.
+
+### Tirion home directory
+
+Tirion refuses to keep its workspace registry under a home directory that
+other accounts can write to. On shared machines, point `TIRION_HOME` at a
+private directory outside the shared home (for example
+`TIRION_HOME=/tmp/nightwatch-home/.tirion`) and copy the Tirion user settings
+there first. NightWatch passes `TIRION_HOME` through to the Tirion child
+process when it is set. The 6-hour run on 2026-12-23 used this private
+`TIRION_HOME` route; the shared home directory permissions were not changed.
 
 ## How to run
 
@@ -67,8 +77,8 @@ failed, or needs-attention, so finished work is not redone. After each cycle a
   `safe`/`unsafe` fix classification.
 - **Fixer** (`src/fixer.js`): takes safe findings one at a time, runs Tirion
   with `tirion --prompt` (see cookbook 52, `examples/cookbook/52-supervise-cli-subagents`),
-  then runs the target repo's `npm test`. A finding is only marked fixed when
-  tests pass. Failed or unsafe findings stay open and go into the morning report
+  then runs the target repo's `npm test` and rescans the target. A finding is
+  only marked fixed when the tests pass and the rescan no longer detects it. Failed or unsafe findings stay open and go into the morning report
   as needs attention. Nothing is silently merged or hidden. If Tirion is not
   available, that is recorded in the log and reported.
 - **Agents/workflow** (`src/agents.js`): uses `@future-agi/omega-core`'s
@@ -79,6 +89,14 @@ failed, or needs-attention, so finished work is not redone. After each cycle a
   plus JSON-lines and plain-text logs under `runs/`.
 - **Reporter** (`src/reporter.js`): writes `runs/morning-report.md` and a plain
   HTML page (white/grey, black text, one accent colour, no emojis, no gradients).
+
+## Tools used
+
+Tirion was the main build tool for NightWatch and is also called by the fixer
+agent at runtime. Omega runs the agent workflow. Muse assisted with security
+review/hardening, registration/profile work and submission preparation. Fixes
+are only marked complete after the target tests pass and a rescan no longer
+detects the finding; unsafe findings stay open in the morning report.
 
 ## Limitations
 
@@ -95,6 +113,18 @@ failed, or needs-attention, so finished work is not redone. After each cycle a
   pipeline still completes and reports honestly rather than blocking.
 - SonarQube exclusions cover generated/sample artifacts; quality gate assumes
   sonar-scanner is run with this project's properties.
+
+## 23 Dec 2026 run (evidence in `runs/`)
+
+The submitted run started 2026-12-23 06:02 PKT (01:02 UTC) and its last
+logged cycle completed 12:11 PKT (07:11 UTC), a span of 6 hours 9 minutes
+with 14 completed cycles in `runs/steps.jsonl`. The host restarted several
+times during the run; each time NightWatch resumed from
+`state/checkpoint.json` and skipped findings already fixed instead of
+redoing them. We do not claim an uninterrupted run: the checkpoint resume
+is itself the pull-the-plug evidence. Result in `runs/morning-report.md`:
+3 findings, 2 fixed and verified by target tests plus a rescan, 0 failed,
+1 unsafe finding (`readme-missing-script-dev`) left open for a human.
 
 ## Project note
 
