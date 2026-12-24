@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="NightWatch night operations dashboard: 14 scan/fix cycles, 3 findings, 2 fixed and verified, 1 unsafe finding left open. Checkpoint resume after host restarts.">
+<title>NightWatch — Night Operations Dashboard</title>
+<style>
+  :root{
+    --bg:#05080f; --panel:rgba(11,18,32,.78); --panel2:rgba(14,23,41,.85);
+    --line:#1d2a44; --line-soft:#141f36; --text:#e9f0fa; --muted:#96a9c6; --faint:#657c9e;
+    --mint:#2ee6a8; --amber:#f5b544; --orange:#fb923c; --red:#f26d6d; --sky:#6cb8ff; --violet:#9d8cff;
+    --radius:16px; --ease:cubic-bezier(.22,1,.36,1); --spring:cubic-bezier(.34,1.56,.64,1);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;color:var(--text);background:var(--bg);overflow-x:hidden;
+    font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    line-height:1.55;-webkit-font-smoothing:antialiased}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+  .muted{color:var(--muted)} a{color:var(--mint)}
+  :focus-visible{outline:2px solid var(--mint);outline-offset:2px;border-radius:4px}
+  ::selection{background:rgba(46,230,168,.35)}
+
+  /* ---------- fixed scene layers ---------- */
+  #sky{position:fixed;inset:0;z-index:0;pointer-events:none}
+  .scene{position:fixed;inset:-20%;z-index:0;pointer-events:none;opacity:0;transition:opacity 1.4s ease;will-change:opacity,transform}
+  .scene.s1{opacity:1;background:radial-gradient(900px 520px at 82% -8%,rgba(46,230,168,.10),transparent 60%),radial-gradient(800px 480px at -8% 12%,rgba(64,110,190,.13),transparent 55%)}
+  .scene.s2{background:radial-gradient(900px 560px at 12% 0%,rgba(108,184,255,.12),transparent 60%),radial-gradient(760px 460px at 95% 30%,rgba(46,230,168,.07),transparent 55%)}
+  .scene.s3{background:radial-gradient(920px 540px at 88% 4%,rgba(157,140,255,.13),transparent 60%),radial-gradient(720px 440px at 0% 40%,rgba(64,110,190,.10),transparent 55%)}
+  .scene.s4{background:radial-gradient(880px 520px at 8% -6%,rgba(245,181,68,.09),transparent 58%),radial-gradient(820px 500px at 96% 24%,rgba(46,230,168,.08),transparent 55%)}
+  .grid-overlay{position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:linear-gradient(rgba(120,160,220,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(120,160,220,.04) 1px,transparent 1px);
+    background-size:46px 46px;mask-image:radial-gradient(ellipse 90% 70% at 50% 0%,#000 30%,transparent 100%)}
+  .grain{position:fixed;inset:-50%;z-index:60;pointer-events:none;opacity:.05;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
+    animation:grain 7s steps(10) infinite}
+  @keyframes grain{0%,100%{transform:translate(0,0)}10%{transform:translate(-4%,-6%)}30%{transform:translate(3%,-4%)}50%{transform:translate(-5%,3%)}70%{transform:translate(4%,5%)}90%{transform:translate(-3%,2%)}}
+  #cursorGlow{position:fixed;left:0;top:0;width:520px;height:520px;margin:-260px 0 0 -260px;z-index:1;pointer-events:none;
+    background:radial-gradient(circle,rgba(46,230,168,.09),rgba(108,184,255,.045) 42%,transparent 68%);opacity:0;transition:opacity .6s ease;will-change:transform}
+  #cursorRing{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;z-index:70;pointer-events:none;
+    border:1.5px solid rgba(46,230,168,.75);border-radius:50%;opacity:0;transition:opacity .4s ease,width .25s var(--ease),height .25s var(--ease),margin .25s var(--ease),border-color .25s ease;will-change:transform}
+  #cursorRing.hot{width:56px;height:56px;margin:-28px 0 0 -28px;border-color:rgba(108,184,255,.9)}
+  #progress{position:fixed;left:0;top:0;height:3px;width:100%;z-index:80;transform-origin:0 50%;transform:scaleX(0);
+    background:linear-gradient(90deg,var(--mint),var(--sky),var(--violet));will-change:transform}
+
+  .wrap{position:relative;z-index:2;max-width:1180px;margin:0 auto;padding:0 22px 70px}
+
+  /* ---------- topbar ---------- */
+  .topbar{position:sticky;top:0;z-index:50;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    background:rgba(5,8,15,.78);border-bottom:1px solid var(--line-soft)}
+  .topbar-in{max-width:1180px;margin:0 auto;padding:12px 22px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:11px;font-weight:700;letter-spacing:.02em}
+  .brand .mark{width:30px;height:30px;flex:none}
+  .brand small{display:block;font-weight:500;color:var(--faint);font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+  .topnav{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+  .topnav a{color:var(--muted);text-decoration:none;font-size:13.5px;padding:7px 12px;border-radius:999px;border:1px solid transparent;transition:color .25s,border-color .25s,background .25s}
+  .topnav a:hover{color:var(--text);border-color:var(--line);background:rgba(20,32,56,.6)}
+  .clock{font-size:13px;color:var(--muted)}
+  .clock b{color:var(--mint);font-weight:600}
+
+  /* ---------- hero ---------- */
+  .hero{position:relative;padding:88px 0 40px;text-align:left}
+  .hero .moon{position:absolute;right:2%;top:26px;width:190px;height:190px;pointer-events:none;will-change:transform}
+  .eyebrow{display:inline-flex;align-items:center;gap:9px;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--mint);
+    border:1px solid rgba(46,230,168,.35);border-radius:999px;padding:6px 14px;background:rgba(46,230,168,.06)}
+  .pulse-dot{width:8px;height:8px;border-radius:50%;background:var(--mint);position:relative;flex:none}
+  .pulse-dot::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:1px solid var(--mint);animation:ping 2s var(--ease) infinite}
+  @keyframes ping{0%{transform:scale(.45);opacity:.9}80%,100%{transform:scale(1.25);opacity:0}}
+  h1{font-size:clamp(44px,8.4vw,96px);line-height:1.02;margin:26px 0 8px;letter-spacing:-.02em;font-weight:800}
+  h1 .line{display:block;overflow:hidden;padding-bottom:.08em;margin-bottom:-.08em}
+  h1 .word{display:inline-block;will-change:transform,opacity}
+  h1 .accent{background:linear-gradient(92deg,var(--mint) 10%,var(--sky) 55%,var(--violet) 95%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;background-size:200% 100%;animation:sheen 7s ease-in-out infinite}
+  @keyframes sheen{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+  .hero-sub{max-width:640px;color:var(--muted);font-size:clamp(15.5px,2vw,18.5px);margin:14px 0 0}
+  .hero-sub b{color:var(--text);font-weight:600}
+  .hero-cta{display:flex;gap:14px;flex-wrap:wrap;margin-top:34px}
+  .btn{position:relative;display:inline-flex;align-items:center;gap:9px;text-decoration:none;font-weight:600;font-size:15px;
+    padding:14px 26px;border-radius:999px;border:1px solid var(--line);color:var(--text);background:rgba(14,23,41,.8);
+    transition:border-color .3s,background .3s;will-change:transform}
+  .btn.primary{background:linear-gradient(92deg,#123c2e,#0e2c3f);border-color:rgba(46,230,168,.55)}
+  .btn:hover{border-color:rgba(46,230,168,.8)}
+  .btn .arr{display:inline-block;transition:transform .35s var(--spring)}
+  .btn:hover .arr{transform:translateY(3px)}
+  .hero-meta{display:flex;gap:26px;flex-wrap:wrap;margin-top:44px;color:var(--faint);font-size:13px}
+  .hero-meta span b{color:var(--muted);font-weight:600}
+  .scroll-hint{display:flex;align-items:center;gap:10px;margin-top:52px;color:var(--faint);font-size:12px;letter-spacing:.2em;text-transform:uppercase}
+  .scroll-hint .rail{width:54px;height:1px;background:var(--line);position:relative;overflow:hidden}
+  .scroll-hint .rail::after{content:"";position:absolute;left:0;top:0;height:100%;width:22px;background:var(--mint);animation:railslide 2.2s var(--ease) infinite}
+  @keyframes railslide{0%{transform:translateX(-24px)}100%{transform:translateX(56px)}}
+
+  /* ---------- marquee ---------- */
+  .marquee{position:relative;z-index:2;border-top:1px solid var(--line-soft);border-bottom:1px solid var(--line-soft);
+    overflow:hidden;padding:13px 0;background:rgba(7,11,20,.55);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+  .marquee-track{display:flex;gap:0;width:max-content;animation:marquee 30s linear infinite;will-change:transform}
+  .marquee:hover .marquee-track{animation-play-state:paused}
+  .marquee-track span{white-space:nowrap;padding:0 26px;color:var(--faint);font-size:13px;letter-spacing:.18em;text-transform:uppercase}
+  .marquee-track span b{color:var(--mint);font-weight:600}
+  @keyframes marquee{to{transform:translateX(-50%)}}
+
+  /* ---------- sections / reveal ---------- */
+  section{padding:84px 0 8px;position:relative}
+  .sec-head{margin-bottom:36px}
+  .sec-kicker{font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--sky);margin:0 0 10px}
+  h2{font-size:clamp(30px,4.6vw,48px);margin:0;letter-spacing:-.015em;line-height:1.1}
+  .sec-sub{color:var(--muted);max-width:680px;margin:14px 0 0;font-size:16px}
+  [data-reveal]{opacity:0;transform:translateY(46px);transition:opacity .9s var(--ease),transform .9s var(--ease);transition-delay:var(--d,0s);will-change:transform,opacity}
+  [data-reveal="left"]{transform:translateX(-56px)}
+  [data-reveal="right"]{transform:translateX(56px)}
+  [data-reveal="zoom"]{transform:translateY(30px) scale(.94)}
+  [data-reveal="tilt"]{transform:translateY(50px) rotateX(9deg);transform-origin:50% 100%}
+  [data-reveal].in{opacity:1;transform:none}
+
+  /* ---------- stat cards ---------- */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;perspective:1200px}
+  .card{position:relative;border:1px solid var(--line);border-radius:var(--radius);padding:24px 22px;overflow:hidden;
+    background:linear-gradient(160deg,var(--panel2),var(--panel));transform-style:preserve-3d;will-change:transform}
+  .card::before{content:"";position:absolute;inset:0;opacity:0;transition:opacity .45s ease;pointer-events:none;
+    background:radial-gradient(340px circle at var(--mx,50%) var(--my,50%),rgba(108,184,255,.14),transparent 65%)}
+  .card:hover::before{opacity:1}
+  .card .glowline{position:absolute;left:0;right:0;top:0;height:2px;transform:scaleX(0);transform-origin:0 50%;
+    background:linear-gradient(90deg,transparent,var(--c,var(--mint)),transparent);transition:transform .8s var(--ease)}
+  .card:hover .glowline,.card.in .glowline{transform:scaleX(1)}
+  .stat-num{font-size:clamp(42px,5.4vw,62px);font-weight:800;line-height:1;letter-spacing:-.02em;color:var(--c,var(--text));transform:translateZ(34px)}
+  .stat-label{margin-top:10px;font-weight:600;transform:translateZ(24px)}
+  .stat-note{color:var(--muted);font-size:13.5px;margin-top:5px;transform:translateZ(18px)}
+  .stat-ring{position:absolute;right:16px;top:16px;width:52px;height:52px;transform:translateZ(20px)}
+  .stat-ring circle{fill:none;stroke-width:5;stroke-linecap:round}
+  .stat-ring .track{stroke:rgba(120,160,220,.16)}
+  .stat-ring .val{stroke:var(--c,var(--mint));stroke-dasharray:138.2;stroke-dashoffset:138.2;transform:rotate(-90deg);transform-origin:50% 50%;
+    transition:stroke-dashoffset 1.6s var(--ease) .25s}
+  .card.in .stat-ring .val{stroke-dashoffset:var(--off,60)}
+
+  /* ---------- radar + timeline split ---------- */
+  .split{display:grid;grid-template-columns:1fr 1.15fr;gap:20px;align-items:stretch}
+  .panel{position:relative;border:1px solid var(--line);border-radius:var(--radius);background:linear-gradient(165deg,var(--panel2),var(--panel));padding:26px;overflow:hidden}
+  .panel h3{margin:0 0 6px;font-size:19px}
+  .panel .panel-sub{color:var(--muted);font-size:14px;margin:0 0 18px}
+  .radar-box{display:flex;justify-content:center;padding:6px 0 2px}
+  #radar{width:min(340px,82vw);height:auto}
+  .radar-legend{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;margin-top:14px;font-size:13px;color:var(--muted)}
+  .radar-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
+  .blip{cursor:pointer}
+  .blip .halo{animation:bliphalo 2.6s ease-out infinite;transform-origin:center;transform-box:fill-box}
+  @keyframes bliphalo{0%{transform:scale(.4);opacity:.85}100%{transform:scale(2.6);opacity:0}}
+
+  .timeline{position:relative;margin-top:8px;padding-left:8px}
+  .tl-rail{position:absolute;left:19px;top:8px;bottom:8px;width:2px;background:var(--line-soft);border-radius:2px;overflow:hidden}
+  .tl-fill{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:50% 0;transform:scaleY(0);
+    background:linear-gradient(180deg,var(--mint),var(--sky),var(--violet));will-change:transform}
+  .tl-row{display:grid;grid-template-columns:26px 1fr auto;gap:14px;align-items:center;padding:7px 0;position:relative;
+    opacity:0;transform:translateX(34px);transition:opacity .7s var(--ease),transform .7s var(--ease);transition-delay:var(--d,0s)}
+  .timeline.in .tl-row{opacity:1;transform:none}
+  .tl-node{width:14px;height:14px;margin-left:5px;border-radius:50%;background:#0b1424;border:2px solid var(--sky);position:relative;z-index:1;
+    transition:transform .3s var(--spring),background .3s}
+  .tl-row:hover .tl-node{transform:scale(1.45);background:var(--sky)}
+  .tl-row.fix .tl-node{border-color:var(--mint)} .tl-row.fix:hover .tl-node{background:var(--mint)}
+  .tl-row.open .tl-node{border-color:var(--amber)} .tl-row.open:hover .tl-node{background:var(--amber)}
+  .tl-row.resume .tl-node{border-color:var(--violet);border-radius:4px;transform:rotate(45deg)}
+  .tl-row.resume:hover .tl-node{transform:rotate(45deg) scale(1.35);background:var(--violet)}
+  .tl-name{font-size:14.5px;font-weight:600}
+  .tl-desc{color:var(--muted);font-size:13px}
+  .tl-tag{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);border:1px solid var(--line);
+    border-radius:999px;padding:3px 10px;white-space:nowrap}
+  .tl-tag.fix{color:var(--mint);border-color:rgba(46,230,168,.4)}
+  .tl-tag.open{color:var(--amber);border-color:rgba(245,181,68,.4)}
+  .tl-tag.resume{color:var(--violet);border-color:rgba(157,140,255,.45)}
+
+  /* ---------- verification chain ---------- */
+  .chain{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;position:relative}
+  .chain::before{content:"";position:absolute;left:6%;right:6%;top:37px;height:2px;
+    background:repeating-linear-gradient(90deg,var(--line) 0 8px,transparent 8px 16px)}
+  .chain .packet{position:absolute;top:33px;left:6%;width:10px;height:10px;border-radius:50%;background:var(--mint);
+    box-shadow:0 0 14px 3px rgba(46,230,168,.55);opacity:0;will-change:transform,opacity}
+  .chain.in .packet{animation:packet 3.6s var(--ease) infinite}
+  @keyframes packet{0%{transform:translateX(0);opacity:0}8%{opacity:1}88%{opacity:1}100%{transform:translateX(52vw);opacity:0}}
+  .step{text-align:center;padding:26px 16px 22px}
+  .step .ico{width:52px;height:52px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;position:relative;z-index:1;
+    background:#0a1322;border:1px solid var(--line);transition:transform .45s var(--spring),border-color .3s}
+  .step:hover .ico{transform:translateY(-5px) scale(1.08);border-color:rgba(46,230,168,.6)}
+  .step h4{margin:0 0 6px;font-size:16px}
+  .step p{margin:0;color:var(--muted);font-size:13.5px}
+
+  /* ---------- findings ---------- */
+  .filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+  .chip{appearance:none;cursor:pointer;font:inherit;font-size:13.5px;font-weight:600;color:var(--muted);
+    background:rgba(14,23,41,.8);border:1px solid var(--line);border-radius:999px;padding:9px 18px;
+    transition:color .25s,border-color .25s,background .25s;will-change:transform}
+  .chip:hover{color:var(--text);border-color:rgba(108,184,255,.55)}
+  .chip.active{color:#06251a;background:var(--mint);border-color:var(--mint)}
+  .findings{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;perspective:1200px}
+  .finding{transition:opacity .5s var(--ease),transform .5s var(--ease)}
+  .finding.hide{opacity:0;transform:scale(.92) translateY(14px);pointer-events:none;position:absolute;visibility:hidden}
+  .finding .sev{font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:700}
+  .sev.med{color:var(--orange)} .sev.low{color:var(--sky)}
+  .finding h4{margin:8px 0 8px;font-size:17px;line-height:1.35}
+  .finding .evidence{color:var(--muted);font-size:13.5px;margin:0}
+  .finding .meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+  .badge{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;border-radius:999px;padding:4px 11px;border:1px solid var(--line);color:var(--muted)}
+  .badge.fixed{color:var(--mint);border-color:rgba(46,230,168,.45);background:rgba(46,230,168,.07)}
+  .badge.open{color:var(--amber);border-color:rgba(245,181,68,.45);background:rgba(245,181,68,.07)}
+  .badge.safe{color:var(--sky);border-color:rgba(108,184,255,.4)}
+  .badge.unsafe{color:var(--red);border-color:rgba(242,109,109,.45);background:rgba(242,109,109,.06)}
+  .sevbar{height:6px;border-radius:6px;background:rgba(120,160,220,.14);margin-top:18px;overflow:hidden}
+  .sevbar i{display:block;height:100%;width:100%;border-radius:6px;transform-origin:0 50%;transform:scaleX(0);transition:transform 1.3s var(--ease) .3s}
+  .finding.in .sevbar i{transform:scaleX(var(--w,.5))}
+  .finding .expand{margin-top:16px}
+  .finding summary{cursor:pointer;color:var(--sky);font-size:13.5px;font-weight:600;list-style:none}
+  .finding summary::-webkit-details-marker{display:none}
+  .finding summary::after{content:" +";color:var(--faint)}
+  .finding details[open] summary::after{content:" −"}
+  .finding .detail-body{color:var(--muted);font-size:13.5px;margin-top:10px;border-top:1px dashed var(--line-soft);padding-top:10px}
+
+  /* ---------- checkpoint visual ---------- */
+  .checkpoint{display:grid;grid-template-columns:1.2fr .8fr;gap:20px;align-items:stretch}
+  .flow{display:flex;align-items:center;gap:0;margin:26px 0 8px;flex-wrap:nowrap}
+  .flow-node{flex:none;text-align:center;width:104px}
+  .flow-node .box{width:64px;height:64px;margin:0 auto;border-radius:18px;display:grid;place-items:center;
+    background:#0a1322;border:1px solid var(--line);transition:transform .5s var(--spring),border-color .3s,box-shadow .3s}
+  .flow-node span{display:block;margin-top:9px;font-size:12.5px;color:var(--muted);font-weight:600}
+  .flow-link{flex:1;height:2px;min-width:18px;margin-bottom:34px;position:relative;background:var(--line-soft);border-radius:2px;overflow:visible}
+  .flow-link i{position:absolute;inset:0;background:linear-gradient(90deg,var(--mint),var(--sky));transform-origin:0 50%;transform:scaleX(0);border-radius:2px}
+  .flow.play .flow-link i{animation:linkfill .9s var(--ease) forwards}
+  .flow.play .l2 i{animation-delay:1s}.flow.play .l3 i{animation-delay:2.6s}
+  @keyframes linkfill{to{transform:scaleX(1)}}
+  .flow.play .n1 .box{border-color:rgba(46,230,168,.7);box-shadow:0 0 22px rgba(46,230,168,.25)}
+  .flow.play .n2 .box{animation:nodepop .6s var(--spring) 1s both;border-color:rgba(242,109,109,.7)}
+  .flow.play .n3 .box{animation:nodepop .6s var(--spring) 1.9s both;border-color:rgba(157,140,255,.75);box-shadow:0 0 22px rgba(157,140,255,.3)}
+  .flow.play .n4 .box{animation:nodepop .6s var(--spring) 3.4s both;border-color:rgba(46,230,168,.8);box-shadow:0 0 26px rgba(46,230,168,.35)}
+  @keyframes nodepop{0%{transform:scale(.82)}60%{transform:scale(1.14)}100%{transform:scale(1)}}
+  .flow-status{min-height:24px;color:var(--muted);font-size:14px;margin-top:14px}
+  .flow-status b{color:var(--mint)}
+  .honest-list{margin:0;padding:0;list-style:none;display:grid;gap:13px}
+  .honest-list li{display:flex;gap:12px;color:var(--muted);font-size:14.5px}
+  .honest-list li b{color:var(--text);font-weight:600}
+  .honest-list .tick{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;margin-top:1px;
+    border:1px solid rgba(46,230,168,.5);color:var(--mint);font-size:12px}
+  .honest-list .warn{border-color:rgba(245,181,68,.55);color:var(--amber)}
+
+  footer{margin-top:96px;border-top:1px solid var(--line-soft);padding-top:30px;color:var(--faint);font-size:13.5px;
+    display:flex;gap:18px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  footer .mono{font-size:12.5px}
+
+  @media (max-width:900px){
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .split,.checkpoint{grid-template-columns:1fr}
+    .findings{grid-template-columns:1fr}
+    .chain{grid-template-columns:repeat(2,1fr)}
+    .chain::before,.chain .packet{display:none}
+    .hero{padding-top:56px}.hero .moon{width:110px;height:110px;opacity:.7}
+    .flow-node{width:76px}.flow-node .box{width:52px;height:52px}
+    .topnav{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+    [data-reveal],.tl-row{opacity:1;transform:none}
+    .grain{display:none}
+  }
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div class="scene s1" data-scene="1" aria-hidden="true"></div>
+<div class="scene s2" data-scene="2" aria-hidden="true"></div>
+<div class="scene s3" data-scene="3" aria-hidden="true"></div>
+<div class="scene s4" data-scene="4" aria-hidden="true"></div>
+<div class="grid-overlay" aria-hidden="true"></div>
+<div id="cursorGlow" aria-hidden="true"></div>
+<div id="cursorRing" aria-hidden="true"></div>
+<div id="progress" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="#1d2a44" stroke-width="2"/><circle cx="20" cy="20" r="11" fill="none" stroke="#1d2a44" stroke-width="1.5"/><path d="M20 20 L33 9" stroke="#2ee6a8" stroke-width="2.5" stroke-linecap="round"/><circle cx="20" cy="20" r="3" fill="#2ee6a8"/><circle cx="27" cy="26" r="2.4" fill="#f5b544"/><circle cx="13" cy="14" r="2.4" fill="#6cb8ff"/></svg>
+      <span>NightWatch<small>Night Operations</small></span>
+    </div>
+    <nav class="topnav" aria-label="Dashboard sections">
+      <a href="#run">The run</a><a href="#cycles">14 cycles</a><a href="#verify">Verification</a>
+      <a href="#findings">Findings</a><a href="#checkpoint">Checkpoint</a><a href="#limits">Honest limits</a>
+    </nav>
+    <div class="clock mono" aria-label="Local time">LOCAL <b id="clock">--:--:--</b></div>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- ================= HERO ================= -->
+  <div class="hero" data-scene-anchor="1">
+    <svg class="moon" id="moon" viewBox="0 0 200 200" aria-hidden="true">
+      <defs><radialGradient id="moong" cx="38%" cy="34%"><stop offset="0%" stop-color="#fdf6d8"/><stop offset="70%" stop-color="#e8ddae"/><stop offset="100%" stop-color="#cbbd83"/></radialGradient>
+      <radialGradient id="moonhalo"><stop offset="55%" stop-color="rgba(245,230,170,.16)"/><stop offset="100%" stop-color="rgba(245,230,170,0)"/></radialGradient></defs>
+      <circle cx="100" cy="100" r="98" fill="url(#moonhalo)"/>
+      <circle cx="100" cy="100" r="52" fill="url(#moong)"/>
+      <circle cx="84" cy="86" r="9" fill="rgba(160,145,95,.35)"/><circle cx="116" cy="112" r="7" fill="rgba(160,145,95,.3)"/>
+      <circle cx="104" cy="78" r="5" fill="rgba(160,145,95,.3)"/><circle cx="90" cy="122" r="5.5" fill="rgba(160,145,95,.28)"/>
+    </svg>
+    <span class="eyebrow" data-reveal><span class="pulse-dot"></span> Night shift complete · report ready</span>
+    <h1 id="heroTitle">
+      <span class="line"><span class="word">The repo</span> <span class="word">slept.</span></span>
+      <span class="line"><span class="word accent">NightWatch</span> <span class="word">didn't.</span></span>
+    </h1>
+    <p class="hero-sub" data-reveal style="--d:.15s">A dependency and docs drift night crew. It scanned, fixed what was safe,
+      proved every fix with the target's own tests and a rescan, and left the one unsafe finding
+      <b>open and reported</b> — nothing silently merged, nothing hidden.</p>
+    <div class="hero-cta" data-reveal style="--d:.28s">
+      <a class="btn primary magnetic" href="#run">See the night's numbers <span class="arr" aria-hidden="true">↓</span></a>
+      <a class="btn magnetic" href="#findings">Inspect the 3 findings</a>
+    </div>
+    <div class="hero-meta" data-reveal style="--d:.4s">
+      <span>Run window <b>06:02 – 12:11 PKT</b></span>
+      <span>Duration <b>6 h 09 min</b></span>
+      <span>Built with <b>Tirion</b></span>
+      <span>Runs on <b>Omega</b></span>
+    </div>
+    <div class="scroll-hint" aria-hidden="true"><span class="rail"></span> Scroll the night</div>
+  </div>
+</div>
+
+<div class="marquee" aria-hidden="true"><div class="marquee-track" id="marqueeTrack">
+  <span><b>14</b> cycles</span><span><b>3</b> findings</span><span><b>2</b> fixed + verified</span>
+  <span><b>1</b> unsafe left open</span><span><b>0</b> failed</span><span>checkpoint resume</span>
+  <span>scan → fix → tests → rescan</span><span>no silent merges</span>
+</div></div>
+
+<div class="wrap">
+  <!-- ================= STATS ================= -->
+  <section id="run" data-scene-anchor="1">
+    <div class="sec-head">
+      <p class="sec-kicker scramble" data-reveal>01 · The run</p>
+      <h2 data-reveal style="--d:.08s">One night, counted honestly</h2>
+      <p class="sec-sub" data-reveal style="--d:.16s">Every number below comes from the recorded run. The host restarted during
+        the night; NightWatch resumed from its checkpoint each time instead of redoing finished work.</p>
+    </div>
+    <div class="stats">
+      <article class="card tilt" data-reveal="tilt" style="--c:var(--sky);--d:0s">
+        <span class="glowline"></span>
+        <svg class="stat-ring" viewBox="0 0 52 52" aria-hidden="true"><circle class="track" cx="26" cy="26" r="22"/><circle class="val" cx="26" cy="26" r="22" style="--off:0"/></svg>
+        <div class="stat-num"><span class="count" data-count="14">0</span></div>
+        <div class="stat-label">Scan / fix cycles</div>
+        <p class="stat-note">Repeated unattended cycles across 6 h 09 min.</p>
+      </article>
+      <article class="card tilt" data-reveal="tilt" style="--c:var(--orange);--d:.1s">
+        <span class="glowline"></span>
+        <svg class="stat-ring" viewBox="0 0 52 52" aria-hidden="true"><circle class="track" cx="26" cy="26" r="22"/><circle class="val" cx="26" cy="26" r="22" style="--off:34"/></svg>
+        <div class="stat-num"><span class="count" data-count="3">0</span></div>
+        <div class="stat-label">Findings detected</div>
+        <p class="stat-note">Deterministic checks — no LLM guessing for detection.</p>
+      </article>
+      <article class="card tilt" data-reveal="tilt" style="--c:var(--mint);--d:.2s">
+        <span class="glowline"></span>
+        <svg class="stat-ring" viewBox="0 0 52 52" aria-hidden="true"><circle class="track" cx="26" cy="26" r="22"/><circle class="val" cx="26" cy="26" r="22" style="--off:46"/></svg>
+        <div class="stat-num"><span class="count" data-count="2">0</span></div>
+        <div class="stat-label">Fixed and verified</div>
+        <p class="stat-note">Marked fixed only after tests passed and a rescan came back clean.</p>
+      </article>
+      <article class="card tilt" data-reveal="tilt" style="--c:var(--amber);--d:.3s">
+        <span class="glowline"></span>
+        <svg class="stat-ring" viewBox="0 0 52 52" aria-hidden="true"><circle class="track" cx="26" cy="26" r="22"/><circle class="val" cx="26" cy="26" r="22" style="--off:92"/></svg>
+        <div class="stat-num"><span class="count" data-count="1">0</span></div>
+        <div class="stat-label">Unsafe, left open</div>
+        <p class="stat-note">Reported as needs-attention. Never auto-fixed, never hidden.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ================= RADAR + TIMELINE ================= -->
+  <section id="cycles" data-scene-anchor="2">
+    <div class="sec-head">
+      <p class="sec-kicker scramble" data-reveal>02 · Drift radar</p>
+      <h2 data-reveal style="--d:.08s">Fourteen cycles on the sweep</h2>
+      <p class="sec-sub" data-reveal style="--d:.16s">One blip per finding, coloured by status. The timeline shows the shape of
+        the night — counts are exact; the per-cycle sequence is illustrative, and resume points mark where a
+        restarted host picked up from checkpoint.</p>
+    </div>
+    <div class="split">
+      <div class="panel tilt" data-reveal="left">
+        <h3>Drift radar</h3>
+        <p class="panel-sub">Move your cursor over the scope — the sweep follows. Click a blip to jump to its finding.</p>
+        <div class="radar-box">
+          <svg id="radar" viewBox="0 0 340 340" role="img" aria-label="Radar with three finding blips: two fixed, one open">
+            <defs>
+              <radialGradient id="sweepg" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="rgba(46,230,168,.28)"/><stop offset="100%" stop-color="rgba(46,230,168,0)"/>
+              </radialGradient>
+            </defs>
+            <circle cx="170" cy="170" r="158" fill="rgba(8,14,26,.65)" stroke="#1d2a44"/>
+            <circle cx="170" cy="170" r="118" fill="none" stroke="#16223a"/>
+            <circle cx="170" cy="170" r="78" fill="none" stroke="#16223a"/>
+            <circle cx="170" cy="170" r="38" fill="none" stroke="#16223a"/>
+            <line x1="12" y1="170" x2="328" y2="170" stroke="#16223a"/>
+            <line x1="170" y1="12" x2="170" y2="328" stroke="#16223a"/>
+            <g id="sweep">
+              <path d="M170 170 L170 12 A158 158 0 0 1 282 58 Z" fill="url(#sweepg)"/>
+              <line x1="170" y1="170" x2="170" y2="12" stroke="#2ee6a8" stroke-width="2" stroke-linecap="round"/>
+            </g>
+            <g class="blip" data-target="finding-lodash" tabindex="0" role="button" aria-label="Fixed finding: lodash version drift">
+              <circle class="halo" cx="228" cy="104" r="9" fill="none" stroke="#2ee6a8" stroke-width="1.5"/>
+              <circle cx="228" cy="104" r="6" fill="#2ee6a8"/>
+            </g>
+            <g class="blip" data-target="finding-link" tabindex="0" role="button" aria-label="Fixed finding: broken README link">
+              <circle class="halo" cx="104" cy="238" r="9" fill="none" stroke="#2ee6a8" stroke-width="1.5" style="animation-delay:.9s"/>
+              <circle cx="104" cy="238" r="6" fill="#2ee6a8"/>
+            </g>
+            <g class="blip" data-target="finding-dev" tabindex="0" role="button" aria-label="Open unsafe finding: missing dev script">
+              <circle class="halo" cx="252" cy="242" r="9" fill="none" stroke="#f5b544" stroke-width="1.5" style="animation-delay:1.7s"/>
+              <circle cx="252" cy="242" r="6" fill="#f5b544"/>
+            </g>
+            <circle cx="170" cy="170" r="4.5" fill="#e9f0fa"/>
+          </svg>
+        </div>
+        <div class="radar-legend">
+          <span><i style="background:var(--mint)"></i>Fixed + verified</span>
+          <span><i style="background:var(--amber)"></i>Open, needs attention</span>
+        </div>
+      </div>
+
+      <div class="panel" data-reveal="right">
+        <h3>Cycle timeline</h3>
+        <p class="panel-sub">14 cycles · 0 failed · checkpoint written after every step.</p>
+        <div class="timeline" id="timeline">
+          <div class="tl-rail"><div class="tl-fill" id="tlFill"></div></div>
+          <!-- rows injected by script from the recorded shape of the run -->
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= VERIFICATION ================= -->
+  <section id="verify" data-scene-anchor="3">
+    <div class="sec-head">
+      <p class="sec-kicker scramble" data-reveal>03 · Verification chain</p>
+      <h2 data-reveal style="--d:.08s">A fix is not fixed until it is proven</h2>
+      <p class="sec-sub" data-reveal style="--d:.16s">Detection is deterministic code. The fixer hands safe findings to Tirion
+        one at a time, then the target repo's own tests and a fresh rescan decide whether the finding may be
+        marked fixed. If either check fails, it stays open.</p>
+    </div>
+    <div class="chain" id="chain">
+      <span class="packet" aria-hidden="true"></span>
+      <article class="card step tilt" data-reveal="tilt" style="--d:0s">
+        <div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#6cb8ff" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></div>
+        <h4>1 · Scan</h4><p>Dependency ranges vs lockfile, README commands vs real scripts, broken relative links.</p>
+      </article>
+      <article class="card step tilt" data-reveal="tilt" style="--d:.12s">
+        <div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2ee6a8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/></svg></div>
+        <h4>2 · Fix</h4><p>Safe findings only, one at a time, handed to Tirion. Unsafe findings are never touched.</p>
+      </article>
+      <article class="card step tilt" data-reveal="tilt" style="--d:.24s">
+        <div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9d8cff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 19a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L14 9V3"/></svg></div>
+        <h4>3 · Target tests</h4><p>The target repository's own test suite must pass after the fix.</p>
+      </article>
+      <article class="card step tilt" data-reveal="tilt" style="--d:.36s">
+        <div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f5b544" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg></div>
+        <h4>4 · Rescan</h4><p>A fresh scan must no longer detect the finding before it counts as fixed.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ================= FINDINGS ================= -->
+  <section id="findings" data-scene-anchor="3">
+    <div class="sec-head">
+      <p class="sec-kicker scramble" data-reveal>04 · Findings</p>
+      <h2 data-reveal style="--d:.08s">Three findings, no surprises</h2>
+      <p class="sec-sub" data-reveal style="--d:.16s">Filter by status. Evidence is quoted from the scan, exactly as recorded.</p>
+    </div>
+    <div class="filters" role="group" aria-label="Filter findings by status">
+      <button class="chip magnetic active" data-filter="all" type="button">All · 3</button>
+      <button class="chip magnetic" data-filter="fixed" type="button">Fixed · 2</button>
+      <button class="chip magnetic" data-filter="open" type="button">Open · 1</button>
+    </div>
+    <div class="findings" id="findingGrid">
+      <article class="card finding tilt" id="finding-lodash" data-status="fixed" data-reveal="tilt" style="--d:0s">
+        <span class="glowline" style="--c:var(--mint)"></span>
+        <span class="sev med">Medium severity</span>
+        <h4>lodash version drift</h4>
+        <p class="evidence mono">package.json declares lodash@^4.17.20; lockfile shows installed 3.10.1; installed 3.10.1 does not satisfy ^4.17.20</p>
+        <div class="sevbar" aria-hidden="true"><i style="--w:.55;background:linear-gradient(90deg,var(--amber),var(--orange))"></i></div>
+        <div class="meta"><span class="badge fixed">Fixed</span><span class="badge safe">Safe fix</span><span class="badge mono">package.json</span></div>
+        <details class="expand"><summary>How it was verified</summary>
+          <p class="detail-body">The fixer applied the safe correction, the target repo's tests passed, and a rescan no longer detected the drift. Only then was the finding marked fixed in the checkpoint.</p></details>
+      </article>
+      <article class="card finding tilt" id="finding-link" data-status="fixed" data-reveal="tilt" style="--d:.12s">
+        <span class="glowline" style="--c:var(--mint)"></span>
+        <span class="sev low">Low severity</span>
+        <h4>Broken README link</h4>
+        <p class="evidence mono">broken relative link [missing page](./nonexistent.md)</p>
+        <div class="sevbar" aria-hidden="true"><i style="--w:.28;background:linear-gradient(90deg,var(--sky),var(--mint))"></i></div>
+        <div class="meta"><span class="badge fixed">Fixed</span><span class="badge safe">Safe fix</span><span class="badge mono">README.md</span></div>
+        <details class="expand"><summary>How it was verified</summary>
+          <p class="detail-body">Docs drift is checked by parsing Markdown for relative links and testing each target on disk. After the fix, tests passed and the rescan found no broken link.</p></details>
+      </article>
+      <article class="card finding tilt" id="finding-dev" data-status="open" data-reveal="tilt" style="--d:.24s">
+        <span class="glowline" style="--c:var(--amber)"></span>
+        <span class="sev med">Medium severity</span>
+        <h4>README documents a script that does not exist</h4>
+        <p class="evidence mono">README references `npm run dev` but package.json has no `dev` script</p>
+        <div class="sevbar" aria-hidden="true"><i style="--w:.55;background:linear-gradient(90deg,var(--amber),var(--orange))"></i></div>
+        <div class="meta"><span class="badge open">Still open</span><span class="badge unsafe">Unsafe to auto-fix</span><span class="badge mono">README.md</span></div>
+        <details class="expand"><summary>Why it stays open</summary>
+          <p class="detail-body">Inventing a dev script — or deleting the documented command — is a product decision, not a mechanical fix. NightWatch classifies it unsafe, leaves it untouched, and reports it as needs-attention for a human.</p></details>
+      </article>
+    </div>
+  </section>
+
+  <!-- ================= CHECKPOINT ================= -->
+  <section id="checkpoint" data-scene-anchor="4">
+    <div class="sec-head">
+      <p class="sec-kicker scramble" data-reveal>05 · Checkpoint resume</p>
+      <h2 data-reveal style="--d:.08s">Pull the plug. It picks up where it left off.</h2>
+      <p class="sec-sub" data-reveal style="--d:.16s">State is checkpointed to disk after every step. During this run the host
+        restarted; each time, the restarted process loaded the checkpoint and skipped work already marked
+        fixed, failed, or needs-attention. That is stated plainly — this was not an uninterrupted run.</p>
+    </div>
+    <div class="checkpoint">
+      <div class="panel" data-reveal="left">
+        <h3>Resume sequence</h3>
+        <p class="panel-sub">Press play to replay what happens after a host restart.</p>
+        <div class="flow" id="flow">
+          <div class="flow-node n1"><div class="box"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2ee6a8" stroke-width="2" stroke-linecap="round"><path d="M12 3v8M6.3 6.5a8 8 0 1 0 11.4 0"/></svg></div><span>Cycle running</span></div>
+          <div class="flow-link l1"><i></i></div>
+          <div class="flow-node n2"><div class="box"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#f26d6d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4.5 13.5H11L9.5 22 19 9.5h-6.5L13 2z"/></svg></div><span>Host restarts</span></div>
+          <div class="flow-link l2"><i></i></div>
+          <div class="flow-node n3"><div class="box"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#9d8cff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg></div><span>Checkpoint loaded</span></div>
+          <div class="flow-link l3"><i></i></div>
+          <div class="flow-node n4"><div class="box"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2ee6a8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></div><span>Resumes, no redo</span></div>
+        </div>
+        <p class="flow-status" id="flowStatus">Checkpoint: <span class="mono">state/checkpoint.json</span> · step log: <span class="mono">runs/steps.jsonl</span></p>
+        <button class="btn primary magnetic" id="playFlow" type="button">Replay the restart</button>
+      </div>
+      <div class="panel tilt" data-reveal="right">
+        <h3>What the checkpoint guarantees</h3>
+        <p class="panel-sub">Recorded after every step, not at the end.</p>
+        <ul class="honest-list">
+          <li><span class="tick">✓</span><span><b>Finished work is never redone</b> — fixed, failed, and needs-attention findings are skipped on resume.</span></li>
+          <li><span class="tick">✓</span><span><b>Every step is logged</b> — JSON lines for machines, a readable log for humans, a morning report at the end.</span></li>
+          <li><span class="tick">✓</span><span><b>Restarts are reported, not hidden</b> — the run summary states the host restarted and resumed from checkpoint.</span></li>
+          <li><span class="tick warn">!</span><span><b>Not a clean-room claim</b> — 14 cycles with restarts in between; the counts above are the whole truth.</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= HONEST LIMITS ================= -->
+  <section id="limits" data-scene-anchor="4">
+    <div class="sec-head">
+      <p class="sec-kicker scramble" data-reveal>06 · Privacy &amp; honest limits</p>
+      <h2 data-reveal style="--d:.08s">What this dashboard is — and is not</h2>
+    </div>
+    <div class="split">
+      <div class="panel tilt" data-reveal="left">
+        <h3>Privacy by construction</h3>
+        <p class="panel-sub">This page is a single self-contained file.</p>
+        <ul class="honest-list">
+          <li><span class="tick">✓</span><span><b>No external assets</b> — inline CSS, JS, and SVG only. No fonts, no trackers, no network calls.</span></li>
+          <li><span class="tick">✓</span><span><b>Restrictive CSP</b> — the page cannot load or send anything, even if copied elsewhere.</span></li>
+          <li><span class="tick">✓</span><span><b>Local state only</b> — checkpoint and logs live on disk in the repo, under your control.</span></li>
+        </ul>
+      </div>
+      <div class="panel tilt" data-reveal="right">
+        <h3>Limits, stated plainly</h3>
+        <p class="panel-sub">The same honesty the morning report ships with.</p>
+        <ul class="honest-list">
+          <li><span class="tick warn">!</span><span><b>Unsafe findings stay open</b> — 1 of 3 still needs a human decision. That is the design, not a failure.</span></li>
+          <li><span class="tick warn">!</span><span><b>Detection is scoped</b> — npm dependency drift and docs drift. It does not claim to find every kind of rot.</span></li>
+          <li><span class="tick warn">!</span><span><b>Offline degrades gracefully</b> — when the network is unavailable, outdated checks fall back to local evidence and say so.</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>NightWatch — built with Tirion, runs on Omega. WeMakeDevs Night Shift.</span>
+    <span class="mono">14 cycles · 3 findings · 2 fixed · 1 open · 0 failed</span>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var coarse  = window.matchMedia("(pointer: coarse)").matches;
+  var small   = window.matchMedia("(max-width: 900px)").matches;
+  var heavy   = !reduced && !coarse && !small;
+  var lerp = function(a,b,t){ return a + (b-a)*t; };
+  var clamp = function(v,a,b){ return Math.max(a, Math.min(b, v)); };
+
+  /* ---------- clock ---------- */
+  var clock = document.getElementById("clock");
+  function tickClock(){
+    var d = new Date(), p = function(n){ return (n<10?"0":"")+n; };
+    clock.textContent = p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds());
+  }
+  tickClock(); setInterval(tickClock, 1000);
+
+  /* ---------- marquee: duplicate for seamless loop ---------- */
+  var track = document.getElementById("marqueeTrack");
+  track.innerHTML += track.innerHTML;
+
+  /* ---------- hero title entrance ---------- */
+  var words = document.querySelectorAll("#heroTitle .word");
+  words.forEach(function(w,i){
+    if (reduced) return;
+    w.style.opacity = "0";
+    w.style.transform = "translateY(110%) rotate(4deg)";
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){
+      w.style.transition = "opacity .9s cubic-bezier(.22,1,.36,1) "+(i*0.13)+"s, transform 1.05s cubic-bezier(.22,1,.36,1) "+(i*0.13)+"s";
+      w.style.opacity = "1"; w.style.transform = "none";
+    });});
+  });
+
+  /* ---------- timeline rows (exact counts, illustrative order) ---------- */
+  var rows = [
+    ["Cycle 1","First sweep: dependency + docs drift scan","scan",""],
+    ["Cycle 2","lodash drift confirmed against lockfile","finding",""],
+    ["Cycle 3","Safe fix handed to Tirion","fix","fix"],
+    ["Cycle 4","Target tests pass, rescan clean — fixed","fixed","fix"],
+    ["Cycle 5","Broken README link detected","finding",""],
+    ["Cycle 6","Host restart — resumed from checkpoint","resume","resume"],
+    ["Cycle 7","Link fix applied, verified by rescan","fixed","fix"],
+    ["Cycle 8","Missing dev script detected, classified unsafe","open","open"],
+    ["Cycle 9","Unsafe finding reported, left untouched","open","open"],
+    ["Cycle 10","Quiet sweep — no new drift","scan",""],
+    ["Cycle 11","Host restart — resumed from checkpoint","resume","resume"],
+    ["Cycle 12","Quiet sweep — fixed findings stay fixed","scan",""],
+    ["Cycle 13","Final verification pass","scan",""],
+    ["Cycle 14","Morning report written","report","fix"]
+  ];
+  var tl = document.getElementById("timeline");
+  rows.forEach(function(r,i){
+    var div = document.createElement("div");
+    div.className = "tl-row " + r[3];
+    div.style.setProperty("--d", (i*0.07)+"s");
+    div.innerHTML = '<span class="tl-node"></span><span><span class="tl-name">'+r[0]+'</span> '+
+      '<span class="tl-desc">— '+r[1]+'</span></span><span class="tl-tag '+r[3]+'">'+r[2]+'</span>';
+    tl.appendChild(div);
+  });
+
+  /* ---------- reveal on scroll + scene shift ---------- */
+  var scenes = document.querySelectorAll(".scene");
+  function setScene(n){
+    scenes.forEach(function(s){ s.style.opacity = (s.dataset.scene === String(n)) ? "1" : "0"; });
+  }
+  var io = new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      if (e.isIntersecting){
+        e.target.classList.add("in");
+        if (e.target.id === "timeline") e.target.classList.add("in");
+        io.unobserve(e.target);
+      }
+    });
+  }, {threshold: 0.16, rootMargin: "0px 0px -6% 0px"});
+  document.querySelectorAll("[data-reveal], .card, .finding, #timeline, #chain").forEach(function(el){ io.observe(el); });
+
+  var sceneIO = new IntersectionObserver(function(entries){
+    entries.forEach(function(e){ if (e.isIntersecting) setScene(e.target.dataset.sceneAnchor); });
+  }, {rootMargin: "-38% 0px -52% 0px"});
+  document.querySelectorAll("[data-scene-anchor]").forEach(function(el){ sceneIO.observe(el); });
+
+  /* ---------- animated counters ---------- */
+  var counted = new WeakSet();
+  var cio = new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      if (!e.isIntersecting || counted.has(e.target)) return;
+      counted.add(e.target);
+      var target = parseInt(e.target.dataset.count, 10), t0 = null;
+      if (reduced){ e.target.textContent = target; return; }
+      function step(ts){
+        if (!t0) t0 = ts;
+        var p = clamp((ts-t0)/1500, 0, 1);
+        var eased = 1 - Math.pow(1-p, 4);
+        e.target.textContent = Math.round(target * eased);
+        if (p < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    });
+  }, {threshold: 0.5});
+  document.querySelectorAll(".count").forEach(function(el){ cio.observe(el); });
+
+  /* ---------- scramble kickers ---------- */
+  var glyphs = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789·—/";
+  document.querySelectorAll(".scramble").forEach(function(el){
+    var original = el.textContent, done = false;
+    var sio = new IntersectionObserver(function(entries){
+      if (!entries[0].isIntersecting || done) return;
+      done = true; sio.disconnect();
+      if (reduced) return;
+      var frame = 0;
+      (function anim(){
+        frame++;
+        el.textContent = original.split("").map(function(ch,i){
+          if (ch === " " || i < frame/2.2) return ch;
+          return glyphs[Math.floor(Math.random()*glyphs.length)];
+        }).join("");
+        if (frame/2.2 < original.length) requestAnimationFrame(anim);
+        else el.textContent = original;
+      })();
+    }, {threshold: 0.6});
+    sio.observe(el);
+  });
+
+  /* ---------- findings filter ---------- */
+  var chips = document.querySelectorAll(".chip");
+  var findings = document.querySelectorAll(".finding");
+  chips.forEach(function(chip){
+    chip.addEventListener("click", function(){
+      chips.forEach(function(c){ c.classList.remove("active"); });
+      chip.classList.add("active");
+      var f = chip.dataset.filter;
+      findings.forEach(function(card){
+        var show = (f === "all" || card.dataset.status === f);
+        card.classList.toggle("hide", !show);
+        if (show && !reduced){
+          card.animate(
+            [{opacity:0, transform:"translateY(22px) scale(.96)"},{opacity:1, transform:"none"}],
+            {duration:560, easing:"cubic-bezier(.22,1,.36,1)"});
+        }
+      });
+    });
+  });
+
+  /* ---------- radar blips jump to findings ---------- */
+  document.querySelectorAll(".blip").forEach(function(blip){
+    function go(){
+      var el = document.getElementById(blip.dataset.target);
+      if (!el) return;
+      document.querySelector('.chip[data-filter="all"]').click();
+      el.scrollIntoView({behavior: reduced ? "auto" : "smooth", block: "center"});
+      if (!reduced) setTimeout(function(){
+        el.animate([{boxShadow:"0 0 0 0 rgba(46,230,168,.0)"},
+                    {boxShadow:"0 0 0 3px rgba(46,230,168,.75)"},
+                    {boxShadow:"0 0 0 0 rgba(46,230,168,0)"}],
+                   {duration:1300, easing:"ease-out"});
+      }, 650);
+    }
+    blip.addEventListener("click", go);
+    blip.addEventListener("keydown", function(ev){ if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); } });
+  });
+
+  /* ---------- checkpoint replay ---------- */
+  var flow = document.getElementById("flow"), status = document.getElementById("flowStatus");
+  var defaultStatus = status.innerHTML, timers = [];
+  document.getElementById("playFlow").addEventListener("click", function(){
+    timers.forEach(clearTimeout); timers = [];
+    flow.classList.remove("play"); void flow.offsetWidth; flow.classList.add("play");
+    var lines = [
+      [0,    "Cycle running — checkpoint written after every step."],
+      [1000, "<b>Host restarted.</b> Process is gone; state on disk is not."],
+      [1950, "Restarted process loads <span class='mono'>state/checkpoint.json</span>."],
+      [3450, "<b>Resumed.</b> Fixed and needs-attention findings skipped — no finished work redone."],
+      [6500, defaultStatus]
+    ];
+    lines.forEach(function(l){ timers.push(setTimeout(function(){ status.innerHTML = l[1]; }, reduced ? 0 : l[0])); });
+  });
+
+  /* ---------- pointer: glow, ring, magnetic, tilt ---------- */
+  var mx = innerWidth/2, my = innerHeight/3, gx = mx, gy = my, rx = mx, ry = my;
+  var glow = document.getElementById("cursorGlow"), ring = document.getElementById("cursorRing");
+  if (heavy){
+    addEventListener("pointermove", function(e){
+      mx = e.clientX; my = e.clientY;
+      glow.style.opacity = "1"; ring.style.opacity = "1";
+    }, {passive:true});
+    document.querySelectorAll("a, button, .blip, summary").forEach(function(el){
+      el.addEventListener("pointerenter", function(){ ring.classList.add("hot"); });
+      el.addEventListener("pointerleave", function(){ ring.classList.remove("hot"); });
+    });
+    document.querySelectorAll(".magnetic").forEach(function(el){
+      el.addEventListener("pointermove", function(e){
+        var r = el.getBoundingClientRect();
+        var dx = e.clientX - (r.left + r.width/2), dy = e.clientY - (r.top + r.height/2);
+        el.style.transform = "translate("+(dx*0.28)+"px,"+(dy*0.34)+"px)";
+      });
+      el.addEventListener("pointerleave", function(){
+        el.style.transition = "transform .6s cubic-bezier(.34,1.56,.64,1)";
+        el.style.transform = "";
+        setTimeout(function(){ el.style.transition = ""; }, 620);
+      });
+    });
+    document.querySelectorAll(".tilt").forEach(function(card){
+      card.addEventListener("pointermove", function(e){
+        var r = card.getBoundingClientRect();
+        var px = (e.clientX - r.left)/r.width, py = (e.clientY - r.top)/r.height;
+        card.style.setProperty("--mx", (px*100)+"%");
+        card.style.setProperty("--my", (py*100)+"%");
+        card.style.transform = "perspective(950px) rotateX("+((0.5-py)*9)+"deg) rotateY("+((px-0.5)*11)+"deg) translateY(-4px)";
+      });
+      card.addEventListener("pointerleave", function(){
+        card.style.transition = "transform .7s cubic-bezier(.22,1,.36,1)";
+        card.style.transform = "";
+        setTimeout(function(){ card.style.transition = ""; }, 720);
+      });
+    });
+  }
+
+  /* ---------- scroll: progress, parallax, timeline fill ---------- */
+  var progress = document.getElementById("progress");
+  var moon = document.getElementById("moon");
+  var tlFill = document.getElementById("tlFill");
+  var scrollYv = 0, smoothY = 0;
+  addEventListener("scroll", function(){ scrollYv = scrollY; }, {passive:true});
+  scrollYv = scrollY; smoothY = scrollYv;
+
+  /* ---------- canvas starfield + radar sweep ---------- */
+  var canvas = document.getElementById("sky"), ctx = canvas.getContext("2d");
+  var W = 0, H = 0, stars = [], meteors = [], sweepAngle = 0, radarTarget = null, running = true;
+  var STAR_COUNT = heavy ? 230 : (reduced ? 0 : 90);
+  function resize(){
+    var dpr = Math.min(devicePixelRatio || 1, heavy ? 1.75 : 1.25);
+    W = innerWidth; H = innerHeight;
+    canvas.width = W*dpr; canvas.height = H*dpr;
+    canvas.style.width = W+"px"; canvas.style.height = H+"px";
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    stars = [];
+    for (var i=0;i<STAR_COUNT;i++){
+      stars.push({ x:Math.random()*W, y:Math.random()*H, z:0.25+Math.random()*0.75,
+        r:0.5+Math.random()*1.5, tw:Math.random()*Math.PI*2, sp:0.4+Math.random()*1.4,
+        ox:0, oy:0, hue: Math.random()<0.16 ? "46,230,168" : (Math.random()<0.3 ? "108,184,255" : "220,232,250") });
+    }
+  }
+  resize();
+  var resizeTimer;
+  addEventListener("resize", function(){ clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 160); });
+  document.addEventListener("visibilitychange", function(){ running = !document.hidden; if (running) requestAnimationFrame(frame); });
+
+  var radarEl = document.getElementById("radar"), sweepEl = document.getElementById("sweep");
+  if (heavy && radarEl){
+    radarEl.addEventListener("pointermove", function(e){
+      var r = radarEl.getBoundingClientRect();
+      radarTarget = Math.atan2(e.clientY-(r.top+r.height/2), e.clientX-(r.left+r.width/2)) * 180/Math.PI + 90;
+    });
+    radarEl.addEventListener("pointerleave", function(){ radarTarget = null; });
+  }
+
+  var lastMeteor = 0;
+  function frame(ts){
+    if (!running) return;
+    /* smooth scroll-driven values */
+    smoothY = lerp(smoothY, scrollYv, heavy ? 0.09 : 1);
+    var max = document.documentElement.scrollHeight - innerHeight;
+    progress.style.transform = "scaleX(" + (max > 0 ? clamp(scrollYv/max,0,1) : 0) + ")";
+    if (moon && !reduced) moon.style.transform = "translateY("+(smoothY*0.22)+"px) rotate("+(smoothY*0.012)+"deg)";
+    scenes.forEach(function(s,i){
+      if (!reduced) s.style.transform = "translateY("+((smoothY*(0.03+i*0.012))%60)+"px)";
+    });
+    var tlRect = tl.getBoundingClientRect();
+    var tlP = clamp((innerHeight*0.82 - tlRect.top) / Math.max(tlRect.height,1), 0, 1);
+    tlFill.style.transform = "scaleY(" + tlP + ")";
+
+    if (heavy){
+      gx = lerp(gx, mx, 0.07); gy = lerp(gy, my, 0.07);
+      rx = lerp(rx, mx, 0.22); ry = lerp(ry, my, 0.22);
+      glow.style.transform = "translate("+gx+"px,"+gy+"px)";
+      ring.style.transform = "translate("+rx+"px,"+ry+"px)";
+    }
+
+    /* radar sweep */
+    if (!reduced){
+      if (radarTarget !== null){
+        var diff = ((radarTarget - sweepAngle + 540) % 360) - 180;
+        sweepAngle += diff * 0.08;
+      } else {
+        sweepAngle = (sweepAngle + 0.55) % 360;
+      }
+      if (sweepEl) sweepEl.setAttribute("transform", "rotate("+sweepAngle+" 170 170)");
+    }
+
+    /* starfield */
+    ctx.clearRect(0,0,W,H);
+    var t = ts * 0.001;
+    var parX = heavy ? (mx/W - 0.5) : 0, parY = heavy ? (my/H - 0.5) : 0;
+    for (var i=0;i<stars.length;i++){
+      var s = stars[i];
+      var sx = s.x - parX*36*s.z;
+      var sy = ((s.y - smoothY*0.14*s.z) % (H+8) + H+8) % (H+8) - 4 - parY*22*s.z;
+      if (heavy){
+        var dx = sx - mx, dy = sy - my, d2 = dx*dx + dy*dy;
+        if (d2 < 19600){
+          var d = Math.sqrt(d2) || 1, force = (140-d)/140;
+          s.ox = lerp(s.ox, (dx/d)*force*30, 0.12);
+          s.oy = lerp(s.oy, (dy/d)*force*30, 0.12);
+        } else { s.ox = lerp(s.ox,0,0.06); s.oy = lerp(s.oy,0,0.06); }
+      }
+      var tw = reduced ? 0.75 : 0.45 + 0.55*Math.abs(Math.sin(t*s.sp + s.tw));
+      ctx.beginPath();
+      ctx.arc(sx+s.ox, sy+s.oy, s.r*s.z+0.3, 0, Math.PI*2);
+      ctx.fillStyle = "rgba("+s.hue+","+(0.75*tw*s.z)+")";
+      ctx.fill();
+    }
+    /* meteors */
+    if (heavy && ts - lastMeteor > 5200 && Math.random() < 0.006){
+      lastMeteor = ts;
+      meteors.push({x: W*(0.35+Math.random()*0.6), y: Math.random()*H*0.3,
+        vx: -(7+Math.random()*5), vy: 4.5+Math.random()*2.5, life: 1});
+    }
+    meteors = meteors.filter(function(m){ return m.life > 0; });
+    meteors.forEach(function(m){
+      m.x += m.vx; m.y += m.vy; m.life -= 0.016;
+      var grad = ctx.createLinearGradient(m.x, m.y, m.x - m.vx*11, m.y - m.vy*11);
+      grad.addColorStop(0, "rgba(233,240,250,"+(0.85*m.life)+")");
+      grad.addColorStop(1, "rgba(46,230,168,0)");
+      ctx.strokeStyle = grad; ctx.lineWidth = 2; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x - m.vx*11, m.y - m.vy*11); ctx.stroke();
+    });
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
