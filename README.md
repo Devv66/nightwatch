@@ -64,7 +64,8 @@ Checkpoint state lives in `state/checkpoint.json` and every step is appended to
 `runs/steps.jsonl` (JSON lines) and `runs/nightwatch.log` (human readable). A
 restarted run loads the checkpoint and skips findings already marked fixed,
 failed, or needs-attention, so finished work is not redone. After each cycle a
-`runs/morning-report.md` and a plain `runs/morning-report.html` page are written.
+`runs/morning-report.md` and a self-contained `runs/morning-report.html`
+night-operations console are written.
 
 ## Architecture
 
@@ -87,8 +88,16 @@ failed, or needs-attention, so finished work is not redone. After each cycle a
   to the deterministic scanners/fixer.
 - **Checkpoint/logger** (`src/checkpoint.js`, `src/logger.js`): JSON checkpoint
   plus JSON-lines and plain-text logs under `runs/`.
-- **Reporter** (`src/reporter.js`): writes `runs/morning-report.md` and a plain
-  HTML page (white/grey, black text, one accent colour, no emojis, no gradients).
+- **Reporter** (`src/reporter.js`): writes `runs/morning-report.md` and a
+  self-contained HTML night-operations console (`runs/morning-report.html`):
+  dark console theme with an animated drift-radar (one blip per finding,
+  coloured by status), live clock, animated summary counters, severity lanes,
+  the scan → fix → target-tests → rescan verification chain, filterable and
+  searchable finding cards, and a checkpoint-resume proof panel read from the
+  checkpoint state. It is a single file with inline CSS/JS/SVG only — no
+  external assets, fonts, or trackers — guarded by a restrictive
+  Content-Security-Policy meta tag, with every state value HTML-escaped,
+  reduced-motion and print stylesheets, and a responsive layout. No emojis.
 
 ## Tools used
 
