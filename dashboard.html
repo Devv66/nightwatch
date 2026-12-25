@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-hashes' 'sha256-7r5asEC+dWADpNI6P3WFfTUkTceV6mOw6MqCBKD5f1g=' 'sha256-3SezU+0GnG0DhsIg1mRiaMO4ISZ3JZz2sJcpM8zkvl4=' 'sha256-JVr1moEETwV5O9xjg4W0R/JF+7t1lHchuqlg72HOlvQ=' 'sha256-mD+8vOUODOt/DRy36SQKTgN3Ch8JNOX/S+2SKJiz5QE=' 'sha256-HNuSV/UfoWV7tkvsttCPXmBQjVXlCH7DhMfYxOkEEmk=' 'sha256-kXzlCpTavn0cv36FrTyWBw/Ij6ZN+Tm6vzCAYnqSL8c=' 'sha256-C686CZZksnzDzIfOHshWltttqPkie5NWvCmeGZs6Mx0=' 'sha256-1O4fuWRU1eiICRZOeNsC8OG+wvn8UczUYVr9+S8F4Hs=' 'sha256-Vc5vVRic+MmyXEEindtZnnbm873b8813oN7QF3fLxT4=' 'sha256-wPt71LN5KZJaW1QgSaVYcI8s5qmeY16y5OahnHQnTZ4=' 'sha256-4QwHzQ+LdBtbekwKSCS7OOKa5E5bvkIXAbu7E4Q9i1k=' 'sha256-nw7HUmogsqt4XnzdcoPoBsPxezQoVa0E/wqZ2uYMFR0=' 'sha256-pZ8QcYk6jUkpxPv1fA90KxpQp/zRWvVJB4dUTWE/bD8=' 'sha256-DXJt9hC6lT3pAxLzbjhpEuDw/IsO2CjOp8o9+bofaaM=' 'sha256-1G5RwoRczfVhFarN1/HFrt8P1m07UZeo88NMH68WicQ=' 'sha256-2rDSKF0Wd32PRkfz2h+kOnntFrGavyjLVxmFhwEKPZo=' 'sha256-V+ovW4P+Bsur3ABX6Rwl4mnIWG4ZDk27mmZ/456TXTM=' 'sha256-2MRNokPDba0gFkNvx4G2l+R/KZmA4r8cn4Zkvs/iYx4=' 'sha256-xduwOkZxXOHbjFANuV//2P772QF2Gspn6NM5de1t7X0=' 'sha256-0YczGBmaK7g5pCD0vs8F3o4nmj6vOCttyg0s1mcswoo=' 'sha256-mbpYwDbNdXfum298RqVuLo/G7OcaGmHugSxwqHjPOhw=' 'sha256-TVbgBsAZBHDFmDD+28KUI6dvIMx4nhF8QOzZmuLhUII=' 'sha256-CcSHtcht8nXh2wuxo5MFbf/SbWUEfZA+Q0ybQf3QrLI=' 'sha256-XrAACr+hjey96cgArCNAEOnEH6drb8g2p77osKkJVyg=' 'sha256-UHnPrEHkZfRJGYTYvwws/Y+eVrJso+5SaOmIpVyz0a4=' 'sha256-ZiJ2ehWkeQ2kPwkquoWOoNcoE26X9gJ3zQBeGRyfWho='; script-src 'sha256-psinAqVaXumPOjuGbdXKi/NFSXDLk5gPGhz5uuxsDkM='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-oLgRX78fy73mPxSghdEPLUqdY0OfA+qhv6hBETWupLg='; script-src 'sha256-psinAqVaXumPOjuGbdXKi/NFSXDLk5gPGhz5uuxsDkM='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="NightWatch night operations dashboard: 14 scan/fix cycles, 3 findings, 2 fixed and verified, 1 unsafe finding left open. Checkpoint resume after host restarts.">
 <title>NightWatch — Night Operations Dashboard</title>
@@ -260,10 +260,36 @@
     [data-reveal],.tl-row{opacity:1;transform:none}
     .grain{display:none}
   }
+  /* per-element values formerly in style attributes */
+  .nw-inline-1{--d:.15s}
+  .nw-inline-2{--d:.28s}
+  .nw-inline-3{--d:.4s}
+  .nw-inline-4{--d:.08s}
+  .nw-inline-5{--d:.16s}
+  .nw-inline-6{--c:var(--sky);--d:0s}
+  .nw-inline-7{--off:0}
+  .nw-inline-8{--c:var(--orange);--d:.1s}
+  .nw-inline-9{--off:34}
+  .nw-inline-10{--c:var(--mint);--d:.2s}
+  .nw-inline-11{--off:46}
+  .nw-inline-12{--c:var(--amber);--d:.3s}
+  .nw-inline-13{--off:92}
+  .nw-inline-14{animation-delay:.9s}
+  .nw-inline-15{animation-delay:1.7s}
+  .nw-inline-16{background:var(--mint)}
+  .nw-inline-17{background:var(--amber)}
+  .nw-inline-18{--d:0s}
+  .nw-inline-19{--d:.12s}
+  .nw-inline-20{--d:.24s}
+  .nw-inline-21{--d:.36s}
+  .nw-inline-22{--c:var(--mint)}
+  .nw-inline-23{--w:.55;background:linear-gradient(90deg,var(--amber),var(--orange))}
+  .nw-inline-24{--w:.28;background:linear-gradient(90deg,var(--sky),var(--mint))}
+  .nw-inline-25{--c:var(--amber)}
 </style>
 </head>
 <body>
-<canvas id="sky" role="presentation"></canvas>
+<canvas id="sky"></canvas>
 <div class="scene s1" data-scene="1" aria-hidden="true"></div>
 <div class="scene s2" data-scene="2" aria-hidden="true"></div>
 <div class="scene s3" data-scene="3" aria-hidden="true"></div>
@@ -304,14 +330,14 @@
       <span class="line"><span class="word">The repo</span> <span class="word">slept.</span></span>
       <span class="line"><span class="word accent">NightWatch</span> <span class="word">didn't.</span></span>
     </h1>
-    <p class="hero-sub" data-reveal style="--d:.15s">A dependency and docs drift night crew. It scanned, fixed what was safe,
+    <p class="hero-sub nw-inline-1" data-reveal>A dependency and docs drift night crew. It scanned, fixed what was safe,
       proved every fix with the target's own tests and a rescan, and left the one unsafe finding
       <b>open and reported</b> — nothing silently merged, nothing hidden.</p>
-    <div class="hero-cta" data-reveal style="--d:.28s">
+    <div class="hero-cta nw-inline-2" data-reveal>
       <a class="btn primary magnetic" href="#run">See the night's numbers <span class="arr" aria-hidden="true">↓</span></a>
       <a class="btn magnetic" href="#findings">Inspect the 3 findings</a>
     </div>
-    <div class="hero-meta" data-reveal style="--d:.4s">
+    <div class="hero-meta nw-inline-3" data-reveal>
       <span>Run window <b>06:02 – 12:11 PKT</b></span>
       <span>Duration <b>6 h 09 min</b></span>
       <span>Built with <b>Tirion</b></span>
@@ -332,35 +358,35 @@
   <section id="run" data-scene-anchor="1">
     <div class="sec-head">
       <p class="sec-kicker scramble" data-reveal>01 · The run</p>
-      <h2 data-reveal style="--d:.08s">One night, counted honestly</h2>
-      <p class="sec-sub" data-reveal style="--d:.16s">Every number below comes from the recorded run. The host restarted during
+      <h2 data-reveal class="nw-inline-4">One night, counted honestly</h2>
+      <p class="sec-sub nw-inline-5" data-reveal>Every number below comes from the recorded run. The host restarted during
         the night; NightWatch resumed from its checkpoint each time instead of redoing finished work.</p>
     </div>
     <div class="stats">
-      <article class="card tilt" data-reveal="tilt" style="--c:var(--sky);--d:0s">
+      <article class="card tilt nw-inline-6" data-reveal="tilt">
         <span class="glowline"></span>
-        <svg class="stat-ring" viewBox="0 0 52 52" aria-hidden="true"><circle class="track" cx="26" cy="26" r="22"/><circle class="val" cx="26" cy="26" r="22" style="--off:0"/></svg>
+        <svg class="stat-ring" viewBox="0 0 52 52" aria-hidden="true"><circle class="track" cx="26" cy="26" r="22"/><circle class="val nw-inline-7" cx="26" cy="26" r="22"/></svg>
         <div class="stat-num"><span class="count" data-count="14">0</span></div>
         <div class="stat-label">Scan / fix cycles</div>
         <p class="stat-note">Repeated unattended cycles across 6 h 09 min.</p>
       </article>
-      <article class="card tilt" data-reveal="tilt" style="--c:var(--orange);--d:.1s">
+      <article class="card tilt nw-inline-8" data-reveal="tilt">
         <span class="glowline"></span>
-        <svg class="stat-ring" viewBox="0 0 52 52" aria-hidden="true"><circle class="track" cx="26" cy="26" r="22"/><circle class="val" cx="26" cy="26" r="22" style="--off:34"/></svg>
+        <svg class="stat-ring" viewBox="0 0 52 52" aria-hidden="true"><circle class="track" cx="26" cy="26" r="22"/><circle class="val nw-inline-9" cx="26" cy="26" r="22"/></svg>
         <div class="stat-num"><span class="count" data-count="3">0</span></div>
         <div class="stat-label">Findings detected</div>
         <p class="stat-note">Seeded drift in the bundled sample-target fixture, not a production repo. Deterministic checks — no LLM guessing for detection.</p>
       </article>
-      <article class="card tilt" data-reveal="tilt" style="--c:var(--mint);--d:.2s">
+      <article class="card tilt nw-inline-10" data-reveal="tilt">
         <span class="glowline"></span>
-        <svg class="stat-ring" viewBox="0 0 52 52" aria-hidden="true"><circle class="track" cx="26" cy="26" r="22"/><circle class="val" cx="26" cy="26" r="22" style="--off:46"/></svg>
+        <svg class="stat-ring" viewBox="0 0 52 52" aria-hidden="true"><circle class="track" cx="26" cy="26" r="22"/><circle class="val nw-inline-11" cx="26" cy="26" r="22"/></svg>
         <div class="stat-num"><span class="count" data-count="2">0</span></div>
         <div class="stat-label">Fixed and verified</div>
         <p class="stat-note">Marked fixed only after tests passed and a rescan came back clean.</p>
       </article>
-      <article class="card tilt" data-reveal="tilt" style="--c:var(--amber);--d:.3s">
+      <article class="card tilt nw-inline-12" data-reveal="tilt">
         <span class="glowline"></span>
-        <svg class="stat-ring" viewBox="0 0 52 52" aria-hidden="true"><circle class="track" cx="26" cy="26" r="22"/><circle class="val" cx="26" cy="26" r="22" style="--off:92"/></svg>
+        <svg class="stat-ring" viewBox="0 0 52 52" aria-hidden="true"><circle class="track" cx="26" cy="26" r="22"/><circle class="val nw-inline-13" cx="26" cy="26" r="22"/></svg>
         <div class="stat-num"><span class="count" data-count="1">0</span></div>
         <div class="stat-label">Unsafe, left open</div>
         <p class="stat-note">Reported as needs-attention. Never auto-fixed, never hidden.</p>
@@ -372,8 +398,8 @@
   <section id="cycles" data-scene-anchor="2">
     <div class="sec-head">
       <p class="sec-kicker scramble" data-reveal>02 · Drift radar</p>
-      <h2 data-reveal style="--d:.08s">Fourteen cycles on the sweep</h2>
-      <p class="sec-sub" data-reveal style="--d:.16s">One blip per finding, coloured by status. The timeline shows the shape of
+      <h2 data-reveal class="nw-inline-4">Fourteen cycles on the sweep</h2>
+      <p class="sec-sub nw-inline-5" data-reveal>One blip per finding, coloured by status. The timeline shows the shape of
         the night — counts are exact; the per-cycle sequence is illustrative, and resume points mark where a
         restarted host picked up from checkpoint.</p>
     </div>
@@ -403,19 +429,19 @@
               <circle cx="228" cy="104" r="6" fill="#2ee6a8"/>
             </g>
             <g class="blip" data-target="finding-link" tabindex="0" role="button" aria-label="Fixed finding: broken README link">
-              <circle class="halo" cx="104" cy="238" r="9" fill="none" stroke="#2ee6a8" stroke-width="1.5" style="animation-delay:.9s"/>
+              <circle class="halo nw-inline-14" cx="104" cy="238" r="9" fill="none" stroke="#2ee6a8" stroke-width="1.5"/>
               <circle cx="104" cy="238" r="6" fill="#2ee6a8"/>
             </g>
             <g class="blip" data-target="finding-dev" tabindex="0" role="button" aria-label="Open unsafe finding: missing dev script">
-              <circle class="halo" cx="252" cy="242" r="9" fill="none" stroke="#f5b544" stroke-width="1.5" style="animation-delay:1.7s"/>
+              <circle class="halo nw-inline-15" cx="252" cy="242" r="9" fill="none" stroke="#f5b544" stroke-width="1.5"/>
               <circle cx="252" cy="242" r="6" fill="#f5b544"/>
             </g>
             <circle cx="170" cy="170" r="4.5" fill="#e9f0fa"/>
           </svg>
         </div>
         <div class="radar-legend">
-          <span><i style="background:var(--mint)"></i>Fixed + verified</span>
-          <span><i style="background:var(--amber)"></i>Open, needs attention</span>
+          <span><i class="nw-inline-16"></i>Fixed + verified</span>
+          <span><i class="nw-inline-17"></i>Open, needs attention</span>
         </div>
       </div>
 
@@ -434,26 +460,26 @@
   <section id="verify" data-scene-anchor="3">
     <div class="sec-head">
       <p class="sec-kicker scramble" data-reveal>03 · Verification chain</p>
-      <h2 data-reveal style="--d:.08s">A fix is not fixed until it is proven</h2>
-      <p class="sec-sub" data-reveal style="--d:.16s">Detection is deterministic code. The fixer hands safe findings to Tirion
+      <h2 data-reveal class="nw-inline-4">A fix is not fixed until it is proven</h2>
+      <p class="sec-sub nw-inline-5" data-reveal>Detection is deterministic code. The fixer hands safe findings to Tirion
         one at a time, then the target repo's own tests and a fresh rescan decide whether the finding may be
         marked fixed. If either check fails, it stays open.</p>
     </div>
     <div class="chain" id="chain">
       <span class="packet" aria-hidden="true"></span>
-      <article class="card step tilt" data-reveal="tilt" style="--d:0s">
+      <article class="card step tilt nw-inline-18" data-reveal="tilt">
         <div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#6cb8ff" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></div>
         <h4>1 · Scan</h4><p>Dependency ranges vs lockfile, README commands vs real scripts, broken relative links.</p>
       </article>
-      <article class="card step tilt" data-reveal="tilt" style="--d:.12s">
+      <article class="card step tilt nw-inline-19" data-reveal="tilt">
         <div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2ee6a8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7z"/></svg></div>
         <h4>2 · Fix</h4><p>Safe findings only, one at a time, handed to Tirion. Unsafe findings are never touched.</p>
       </article>
-      <article class="card step tilt" data-reveal="tilt" style="--d:.24s">
+      <article class="card step tilt nw-inline-20" data-reveal="tilt">
         <div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9d8cff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 19a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L14 9V3"/></svg></div>
         <h4>3 · Target tests</h4><p>The target repository's own test suite must pass after the fix.</p>
       </article>
-      <article class="card step tilt" data-reveal="tilt" style="--d:.36s">
+      <article class="card step tilt nw-inline-21" data-reveal="tilt">
         <div class="ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f5b544" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg></div>
         <h4>4 · Rescan</h4><p>A fresh scan must no longer detect the finding before it counts as fixed.</p>
       </article>
@@ -464,8 +490,8 @@
   <section id="findings" data-scene-anchor="3">
     <div class="sec-head">
       <p class="sec-kicker scramble" data-reveal>04 · Findings</p>
-      <h2 data-reveal style="--d:.08s">Three findings, no surprises</h2>
-      <p class="sec-sub" data-reveal style="--d:.16s">Filter by status. Evidence is quoted from the scan, exactly as recorded.</p>
+      <h2 data-reveal class="nw-inline-4">Three findings, no surprises</h2>
+      <p class="sec-sub nw-inline-5" data-reveal>Filter by status. Evidence is quoted from the scan, exactly as recorded.</p>
     </div>
     <div class="filters" role="group" aria-label="Filter findings by status">
       <button class="chip magnetic active" data-filter="all" type="button">All · 3</button>
@@ -473,32 +499,32 @@
       <button class="chip magnetic" data-filter="open" type="button">Open · 1</button>
     </div>
     <div class="findings" id="findingGrid">
-      <article class="card finding tilt" id="finding-lodash" data-status="fixed" data-reveal="tilt" style="--d:0s">
-        <span class="glowline" style="--c:var(--mint)"></span>
+      <article class="card finding tilt nw-inline-18" id="finding-lodash" data-status="fixed" data-reveal="tilt">
+        <span class="glowline nw-inline-22"></span>
         <span class="sev med">Medium severity</span>
         <h4>lodash version drift</h4>
         <p class="evidence mono">package.json declares lodash@^4.17.20; lockfile shows installed 3.10.1; installed 3.10.1 does not satisfy ^4.17.20</p>
-        <div class="sevbar" aria-hidden="true"><i style="--w:.55;background:linear-gradient(90deg,var(--amber),var(--orange))"></i></div>
+        <div class="sevbar" aria-hidden="true"><i class="nw-inline-23"></i></div>
         <div class="meta"><span class="badge fixed">Fixed</span><span class="badge safe">Safe fix</span><span class="badge mono">package.json</span></div>
         <details class="expand"><summary>How it was verified</summary>
           <p class="detail-body">The fixer applied the safe correction, the target repo's tests passed, and a rescan no longer detected the drift. Only then was the finding marked fixed in the checkpoint.</p></details>
       </article>
-      <article class="card finding tilt" id="finding-link" data-status="fixed" data-reveal="tilt" style="--d:.12s">
-        <span class="glowline" style="--c:var(--mint)"></span>
+      <article class="card finding tilt nw-inline-19" id="finding-link" data-status="fixed" data-reveal="tilt">
+        <span class="glowline nw-inline-22"></span>
         <span class="sev low">Low severity</span>
         <h4>Broken README link</h4>
         <p class="evidence mono">broken relative link [missing page](./nonexistent.md)</p>
-        <div class="sevbar" aria-hidden="true"><i style="--w:.28;background:linear-gradient(90deg,var(--sky),var(--mint))"></i></div>
+        <div class="sevbar" aria-hidden="true"><i class="nw-inline-24"></i></div>
         <div class="meta"><span class="badge fixed">Fixed</span><span class="badge safe">Safe fix</span><span class="badge mono">README.md</span></div>
         <details class="expand"><summary>How it was verified</summary>
           <p class="detail-body">Docs drift is checked by parsing Markdown for relative links and testing each target on disk. After the fix, tests passed and the rescan found no broken link.</p></details>
       </article>
-      <article class="card finding tilt" id="finding-dev" data-status="open" data-reveal="tilt" style="--d:.24s">
-        <span class="glowline" style="--c:var(--amber)"></span>
+      <article class="card finding tilt nw-inline-20" id="finding-dev" data-status="open" data-reveal="tilt">
+        <span class="glowline nw-inline-25"></span>
         <span class="sev med">Medium severity</span>
         <h4>README documents a script that does not exist</h4>
         <p class="evidence mono">README references `npm run dev` but package.json has no `dev` script</p>
-        <div class="sevbar" aria-hidden="true"><i style="--w:.55;background:linear-gradient(90deg,var(--amber),var(--orange))"></i></div>
+        <div class="sevbar" aria-hidden="true"><i class="nw-inline-23"></i></div>
         <div class="meta"><span class="badge open">Still open</span><span class="badge unsafe">Unsafe to auto-fix</span><span class="badge mono">README.md</span></div>
         <details class="expand"><summary>Why it stays open</summary>
           <p class="detail-body">Inventing a dev script — or deleting the documented command — is a product decision, not a mechanical fix. NightWatch classifies it unsafe, leaves it untouched, and reports it as needs-attention for a human.</p></details>
@@ -510,8 +536,8 @@
   <section id="checkpoint" data-scene-anchor="4">
     <div class="sec-head">
       <p class="sec-kicker scramble" data-reveal>05 · Checkpoint resume</p>
-      <h2 data-reveal style="--d:.08s">Pull the plug. It picks up where it left off.</h2>
-      <p class="sec-sub" data-reveal style="--d:.16s">State is checkpointed to disk after every step. During this run the host
+      <h2 data-reveal class="nw-inline-4">Pull the plug. It picks up where it left off.</h2>
+      <p class="sec-sub nw-inline-5" data-reveal>State is checkpointed to disk after every step. During this run the host
         restarted; each time, the restarted process loaded the checkpoint and skipped work already marked
         fixed, failed, or needs-attention. That is stated plainly — this was not an uninterrupted run.</p>
     </div>
@@ -548,7 +574,7 @@
   <section id="limits" data-scene-anchor="4">
     <div class="sec-head">
       <p class="sec-kicker scramble" data-reveal>06 · Privacy &amp; honest limits</p>
-      <h2 data-reveal style="--d:.08s">What this dashboard is — and is not</h2>
+      <h2 data-reveal class="nw-inline-4">What this dashboard is — and is not</h2>
     </div>
     <div class="split">
       <div class="panel tilt" data-reveal="left">

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-hashes' 'sha256-H4ppsve3je/hOp2WP9rvK49tZ/IBCjKqhETLkWmwM/w=' 'sha256-WZicyFLzEtc/jo8clXlbpf07nL+JRxR2c1B1LQX6iE4=' 'sha256-0nVcA6kegABGDqQtw/WBJy0XaVXf1lun9KC/MGN7Bfc=' 'sha256-BgA67PASruNRuYUmJO+ij36VhI6hjspni3y1jv/VdK8=' 'sha256-Duf2atnAuKYQJLP8weHjB4u7h1/rXqGctpxZ7QK2sds='; script-src 'sha256-EMjK+W6+VcbOvQ4dc7Pr09JMoLQCkp7kKYQhPKldDV8=' 'sha256-1/ho00gmGanwe1ZkC1etil6na2OJRSO8Ciw2K1pn1b0=' 'sha256-iJxn0B5Gqmn3DCRRayEKz9iFWXO1wGrCy0BErK1VIHI='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-kOxPj60w6n/Bg1C6AgV1H07ULUDDG+33TZ1kU7VwU/Q='; script-src 'sha256-EMjK+W6+VcbOvQ4dc7Pr09JMoLQCkp7kKYQhPKldDV8=' 'sha256-1/ho00gmGanwe1ZkC1etil6na2OJRSO8Ciw2K1pn1b0=' 'sha256-iJxn0B5Gqmn3DCRRayEKz9iFWXO1wGrCy0BErK1VIHI='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>NightWatch Morning Report - Night Operations Console</title>
 <style>
@@ -149,8 +149,10 @@
   .lane-name { font-size: 12px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
   .lane-track { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: #0a1322; border: 1px solid var(--line-soft); }
   .lane-seg { display: block; height: 100%; min-width: 3px; transition: width 0.9s ease; }
-  .lane-seg.is-fixed { background: var(--mint); } .lane-seg.is-failed { background: var(--red); }
-  .lane-seg.is-attention { background: var(--orange); } .lane-seg.is-open { background: var(--amber); }
+  .lane-svg { display: block; width: 100%; height: 100%; }
+  .lane-seg.is-fixed { background: var(--mint); fill: var(--mint); } .lane-seg.is-failed { background: var(--red); fill: var(--red); }
+  .lane-seg.is-attention { background: var(--orange); fill: var(--orange); } .lane-seg.is-open { background: var(--amber); fill: var(--amber); }
+  .mt-26 { margin-top: 26px; } .mt-12 { margin-top: 12px; }
   .lane-count { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
   .sev-critical { color: var(--red); } .sev-high { color: var(--orange); }
   .sev-medium { color: var(--amber); } .sev-low { color: var(--slate); } .sev-info { color: var(--muted); }
@@ -418,15 +420,15 @@
         <span class="counter-label">Still open</span>
       </div></div>
       <p class="summary-note">2 of 3 finding(s) completed the full chain and are marked fixed. 1 open finding(s) are classified unsafe and were left for a human instead of being auto-fixed.</p>
-      <h2 style="margin-top:26px">Severity lanes</h2>
+      <h2 class="mt-26">Severity lanes</h2>
       <p class="panel-sub">Findings grouped by severity; each lane is split by status.</p>
       <div class="lane">
         <span class="lane-name sev-medium">medium</span>
-        <span class="lane-track" role="img" aria-label="medium severity: 2 finding(s), 1 fixed, 0 failed, 0 needs attention, 1 open"><span class="lane-seg is-fixed" style="width:50.0%" title="Fixed: 1"></span><span class="lane-seg is-open" style="width:50.0%" title="Open: 1"></span></span>
+        <span class="lane-track" role="img" aria-label="medium severity: 2 finding(s), 1 fixed, 0 failed, 0 needs attention, 1 open"><svg class="lane-svg" viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true"><rect class="lane-seg is-fixed" x="0.0" y="0" width="50.0" height="14"><title>Fixed: 1</title></rect><rect class="lane-seg is-open" x="50.0" y="0" width="50.0" height="14"><title>Open: 1</title></rect></svg></span>
         <span class="lane-count">2</span>
       </div><div class="lane">
         <span class="lane-name sev-low">low</span>
-        <span class="lane-track" role="img" aria-label="low severity: 1 finding(s), 1 fixed, 0 failed, 0 needs attention, 0 open"><span class="lane-seg is-fixed" style="width:100.0%" title="Fixed: 1"></span></span>
+        <span class="lane-track" role="img" aria-label="low severity: 1 finding(s), 1 fixed, 0 failed, 0 needs attention, 0 open"><svg class="lane-svg" viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true"><rect class="lane-seg is-fixed" x="0.0" y="0" width="100.0" height="14"><title>Fixed: 1</title></rect></svg></span>
         <span class="lane-count">1</span>
       </div>
     </section>
@@ -527,7 +529,7 @@
       </dl>
       <div>
         <p class="resume-rule">On restart, NightWatch loads <span class="mono">state/checkpoint.json</span> and skips every finding already recorded as fixed, failed, or needs-attention. The completed ids below are the ones a resumed run would not redo:</p>
-        <ul class="completed-list" style="margin-top:12px"><li class="mono">dep-outdated-lodash</li><li class="mono">link-broken-README.md-./nonexistent.md</li></ul>
+        <ul class="completed-list mt-12"><li class="mono">dep-outdated-lodash</li><li class="mono">link-broken-README.md-./nonexistent.md</li></ul>
       </div>
     </div>
   </section>

@@ -163,16 +163,19 @@ function buildSeverityLanes(findings, statusById) {
   }
   return ordered
     .map(([severity, lane]) => {
+      let offset = 0;
       const segments = ['fixed', 'failed', 'needs-attention', 'open']
         .filter((status) => lane[status] > 0)
         .map((status) => {
-          const pct = ((lane[status] / lane.total) * 100).toFixed(1);
-          return `<span class="lane-seg ${STATUS_META[status].className}" style="width:${pct}%" title="${escapeHtml(STATUS_META[status].label)}: ${lane[status]}"></span>`;
+          const pct = (lane[status] / lane.total) * 100;
+          const rect = `<rect class="lane-seg ${STATUS_META[status].className}" x="${offset.toFixed(1)}" y="0" width="${pct.toFixed(1)}" height="14"><title>${escapeHtml(STATUS_META[status].label)}: ${lane[status]}</title></rect>`;
+          offset += pct;
+          return rect;
         })
         .join('');
       return `<div class="lane">
         <span class="lane-name sev-${severity}">${escapeHtml(severity)}</span>
-        <span class="lane-track" role="img" aria-label="${escapeHtml(severity)} severity: ${lane.total} finding(s), ${lane.fixed} fixed, ${lane.failed} failed, ${lane['needs-attention']} needs attention, ${lane.open} open">${segments}</span>
+        <span class="lane-track" role="img" aria-label="${escapeHtml(severity)} severity: ${lane.total} finding(s), ${lane.fixed} fixed, ${lane.failed} failed, ${lane['needs-attention']} needs attention, ${lane.open} open"><svg class="lane-svg" viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true">${segments}</svg></span>
         <span class="lane-count">${lane.total}</span>
       </div>`;
     })
@@ -218,12 +221,10 @@ function cspHash(text) {
 // the findings are.
 function applyCspHashes(html) {
   const styleHashes = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => cspHash(m[1]));
-  const attrValues = [...new Set([...html.matchAll(/ style="([^"]*)"/g)].map((m) => m[1]))];
-  const attrHashes = attrValues.map(cspHash);
   const scriptHashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => cspHash(m[1]));
   const csp =
-    "default-src 'none'; style-src 'unsafe-hashes' " +
-    [...styleHashes, ...attrHashes].join(' ') +
+    "default-src 'none'; style-src " +
+    styleHashes.join(' ') +
     '; script-src ' +
     scriptHashes.join(' ') +
     "; img-src data:; base-uri 'none'; form-action 'none'";
@@ -464,8 +465,10 @@ export function buildHtmlReport(state) {
   .lane-name { font-size: 12px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
   .lane-track { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: #0a1322; border: 1px solid var(--line-soft); }
   .lane-seg { display: block; height: 100%; min-width: 3px; transition: width 0.9s ease; }
-  .lane-seg.is-fixed { background: var(--mint); } .lane-seg.is-failed { background: var(--red); }
-  .lane-seg.is-attention { background: var(--orange); } .lane-seg.is-open { background: var(--amber); }
+  .lane-svg { display: block; width: 100%; height: 100%; }
+  .lane-seg.is-fixed { background: var(--mint); fill: var(--mint); } .lane-seg.is-failed { background: var(--red); fill: var(--red); }
+  .lane-seg.is-attention { background: var(--orange); fill: var(--orange); } .lane-seg.is-open { background: var(--amber); fill: var(--amber); }
+  .mt-26 { margin-top: 26px; } .mt-12 { margin-top: 12px; }
   .lane-count { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
   .sev-critical { color: var(--red); } .sev-high { color: var(--orange); }
   .sev-medium { color: var(--amber); } .sev-low { color: var(--slate); } .sev-info { color: var(--muted); }
@@ -704,7 +707,7 @@ export function buildHtmlReport(state) {
       <p class="panel-sub">Counts taken directly from the checkpoint state.</p>
       <div class="counters">${counters}</div>
       <p class="summary-note">${escapeHtml(chainNote)}</p>
-      <h2 style="margin-top:26px">Severity lanes</h2>
+      <h2 class="mt-26">Severity lanes</h2>
       <p class="panel-sub">Findings grouped by severity; each lane is split by status.</p>
       ${buildSeverityLanes(findings, statusById)}
     </section>
@@ -769,7 +772,7 @@ export function buildHtmlReport(state) {
       </dl>
       <div>
         <p class="resume-rule">On restart, NightWatch loads <span class="mono">state/checkpoint.json</span> and skips every finding already recorded as fixed, failed, or needs-attention. The completed ids below are the ones a resumed run would not redo:</p>
-        <ul class="completed-list" style="margin-top:12px">${completedList}</ul>
+        <ul class="completed-list mt-12">${completedList}</ul>
       </div>
     </div>
   </section>
