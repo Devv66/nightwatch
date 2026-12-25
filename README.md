@@ -6,6 +6,9 @@ Built with Tirion. Runs on Omega.
 Demo video: https://youtu.be/9RJz0XyKhfA
 Night-operations dashboard: `dashboard.html` (single self-contained file, open
 it in a browser; no server or sign-up needed).
+SonarQube Cloud: https://sonarcloud.io/summary/overall?id=Devv66_nightwatch&branch=main
+(the live gate status is whatever that page shows at the time you open it;
+no gate result is claimed in this README).
 
 NightWatch watches a target repository while the team sleeps and finds two kinds
 of rot: npm dependencies that no longer match their ranges (and that npm reports

@@ -897,8 +897,10 @@ export function buildHtmlReport(state) {
   host.prepend(canvas);
   var ctx = canvas.getContext('2d');
   var W = 0, H = 0, mouse = { x: -9999, y: -9999, tx: -9999, ty: -9999 }, visible = true, raf = 0, t0 = performance.now();
+  var seed = 20261223;
+  function rand() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
   var stars = [];
-  for (var i = 0; i < 150; i++) stars.push({ x: Math.random(), y: Math.random(), r: Math.random() * 1.5 + 0.4, p: Math.random() * 6.28, d: Math.random() });
+  for (var i = 0; i < 150; i++) stars.push({ x: rand(), y: rand(), r: rand() * 1.5 + 0.4, p: rand() * 6.28, d: rand() });
   var meteors = [];
   function resize() {
     var r = host.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 1.5);
@@ -956,8 +958,8 @@ export function buildHtmlReport(state) {
       ctx.beginPath(); ctx.strokeStyle = 'rgba(52,211,153,.14)';
       ctx.arc(ox, oy, R * s, -1.65, 0.15); ctx.stroke();
     });
-    if (Math.random() < 0.006 && meteors.length < 2)
-      meteors.push({ x: Math.random() * W * 0.7 + W * 0.2, y: Math.random() * H * 0.3, v: 7 + Math.random() * 5, life: 1 });
+    if (rand() < 0.006 && meteors.length < 2)
+      meteors.push({ x: rand() * W * 0.7 + W * 0.2, y: rand() * H * 0.3, v: 7 + rand() * 5, life: 1 });
     meteors = meteors.filter(function (m) { return m.life > 0; });
     meteors.forEach(function (m) {
       m.x -= m.v; m.y += m.v * 0.45; m.life -= 0.02;
@@ -1002,8 +1004,13 @@ export function buildHtmlReport(state) {
     ticker.className = 'reel-ticker'; ticker.setAttribute('aria-hidden', 'true');
     tickerTrack = document.createElement('div');
     tickerTrack.className = 'reel-ticker-track';
-    var phrase = '<span>Scan</span><span><b>Fix</b></span><span>Target tests</span><span><b>Rescan</b></span><span>Unsafe stays human</span><span><b>Checkpoint resume</b></span>';
-    tickerTrack.innerHTML = phrase + phrase + phrase + phrase;
+    var phrase = [['Scan', 0], ['Fix', 1], ['Target tests', 0], ['Rescan', 1], ['Unsafe stays human', 0], ['Checkpoint resume', 1]];
+    for (var rep = 0; rep < 4; rep++) phrase.forEach(function (item) {
+      var span = document.createElement('span');
+      if (item[1]) { var b = document.createElement('b'); b.textContent = item[0]; span.appendChild(b); }
+      else span.textContent = item[0];
+      tickerTrack.appendChild(span);
+    });
     ticker.appendChild(tickerTrack);
     hero.after(ticker);
   }
