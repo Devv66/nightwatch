@@ -1,4 +1,7 @@
 import { test, describe } from 'node:test';
+
+// Keep the suite fast and deterministic: skip the npm registry call.
+process.env.NIGHTWATCH_OFFLINE = '1';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

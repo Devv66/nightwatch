@@ -109,14 +109,18 @@ export async function checkOutdatedDependencies(target) {
   const lock = readLockfile(target);
 
   let npmOutdatedResults = null;
-  try {
+  // Tests and offline runs set NIGHTWATCH_OFFLINE=1 to skip the network call;
+  // lockfile/range detection below still runs deterministically.
+  if (process.env.NIGHTWATCH_OFFLINE === '1') {
+    npmOutdatedResults = null;
+  } else try {
     const npm = npmCommand(['outdated', '--json', '--ignore-scripts']);
     if (!npm) throw new Error('npm binary not found at an absolute path');
     const output = execFileSync(npm.command, npm.args, {
       cwd: target,
       encoding: 'utf8',
       maxBuffer: 10 * 1024 * 1024,
-      timeout: 60 * 1000,
+      timeout: 20 * 1000,
       env: childEnv(),
     });
     npmOutdatedResults = JSON.parse(output || '{}');

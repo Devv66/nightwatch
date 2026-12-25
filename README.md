@@ -3,6 +3,10 @@
 A dependency and docs drift night crew for the WeMakeDevs Night Shift hackathon.
 Built with Tirion. Runs on Omega.
 
+Demo video: https://youtu.be/9RJz0XyKhfA
+Night-operations dashboard: `dashboard.html` (single self-contained file, open
+it in a browser; no server or sign-up needed).
+
 NightWatch watches a target repository while the team sleeps and finds two kinds
 of rot: npm dependencies that no longer match their ranges (and that npm reports
 as outdated), and README/docs that have drifted away from the code (commands that
@@ -127,13 +131,33 @@ detects the finding; unsafe findings stay open in the morning report.
 
 The submitted run started 2026-12-23 06:02 PKT (01:02 UTC) and its last
 logged cycle completed 12:11 PKT (07:11 UTC), a span of 6 hours 9 minutes
-with 14 completed cycles in `runs/steps.jsonl`. The host restarted several
+with 14 `night-cycle-complete` events in `runs/steps.jsonl` (the cycle counter
+resets on each host restart, so the log shows cycle numbers 1-2 repeating;
+the 14 is the count of completed-cycle events, not 14 distinct numbered cycles). The host restarted several
 times during the run; each time NightWatch resumed from
 `state/checkpoint.json` and skipped findings already fixed instead of
 redoing them. We do not claim an uninterrupted run: the checkpoint resume
 is itself the pull-the-plug evidence. Result in `runs/morning-report.md`:
 3 findings, 2 fixed and verified by target tests plus a rescan, 0 failed,
 1 unsafe finding (`readme-missing-script-dev`) left open for a human.
+The three findings were seeded drift in the bundled `sample-target/` fixture,
+not rot found in a production repository; the run proves the scan, fix,
+target-test, rescan and checkpoint-resume loop, not real-world coverage.
+`runs/morning-report.md`/`.html` were regenerated from the checkpoint on
+2026-12-24 for the dashboard rebuild; the underlying findings and the
+2026-12-23 timestamps in `runs/steps.jsonl` are unchanged.
+
+## Tests
+
+```
+npm test
+```
+
+22 tests (scanner, checkpoint, checkpoint-resume, reporter, security
+hardening, integration). The suite sets `NIGHTWATCH_OFFLINE=1` internally so
+it skips the npm registry call and stays fast and deterministic; lockfile and
+range detection still run. A normal night run does not set that variable and
+uses `npm outdated` when the network allows.
 
 ## Project note
 

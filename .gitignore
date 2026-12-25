@@ -3,6 +3,7 @@ node_modules/
 .state/
 .state.json
 runs/*.log
-runs/steps.jsonl
 .env
 *.log
+!runs/nightwatch.log
+!runs/steps.jsonl

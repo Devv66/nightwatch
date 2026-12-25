@@ -1,4 +1,7 @@
 import { test, describe } from 'node:test';
+
+// Keep the suite fast and deterministic: skip the npm registry call.
+process.env.NIGHTWATCH_OFFLINE = '1';
 import assert from 'node:assert/strict';
 import { Checkpoint } from '../src/checkpoint.js';
 import { buildScanTool } from '../src/agents.js';
