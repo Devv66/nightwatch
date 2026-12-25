@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-hashes' 'sha256-H4ppsve3je/hOp2WP9rvK49tZ/IBCjKqhETLkWmwM/w=' 'sha256-WZicyFLzEtc/jo8clXlbpf07nL+JRxR2c1B1LQX6iE4=' 'sha256-0nVcA6kegABGDqQtw/WBJy0XaVXf1lun9KC/MGN7Bfc=' 'sha256-BgA67PASruNRuYUmJO+ij36VhI6hjspni3y1jv/VdK8=' 'sha256-Duf2atnAuKYQJLP8weHjB4u7h1/rXqGctpxZ7QK2sds='; script-src 'sha256-EMjK+W6+VcbOvQ4dc7Pr09JMoLQCkp7kKYQhPKldDV8=' 'sha256-1/ho00gmGanwe1ZkC1etil6na2OJRSO8Ciw2K1pn1b0=' 'sha256-iJxn0B5Gqmn3DCRRayEKz9iFWXO1wGrCy0BErK1VIHI='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>NightWatch Morning Report - Night Operations Console</title>
 <style>
@@ -561,7 +561,7 @@
   var counters = document.querySelectorAll('.counter-value[data-count]');
   if (!reduced && counters.length) {
     counters.forEach(function (el) {
-      var target = parseInt(el.getAttribute('data-count'), 10) || 0;
+      var target = Number.parseInt(el.getAttribute('data-count'), 10) || 0;
       if (target === 0) return;
       var start = null;
       var duration = 900;

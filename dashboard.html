@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-hashes' 'sha256-7r5asEC+dWADpNI6P3WFfTUkTceV6mOw6MqCBKD5f1g=' 'sha256-3SezU+0GnG0DhsIg1mRiaMO4ISZ3JZz2sJcpM8zkvl4=' 'sha256-JVr1moEETwV5O9xjg4W0R/JF+7t1lHchuqlg72HOlvQ=' 'sha256-mD+8vOUODOt/DRy36SQKTgN3Ch8JNOX/S+2SKJiz5QE=' 'sha256-HNuSV/UfoWV7tkvsttCPXmBQjVXlCH7DhMfYxOkEEmk=' 'sha256-kXzlCpTavn0cv36FrTyWBw/Ij6ZN+Tm6vzCAYnqSL8c=' 'sha256-C686CZZksnzDzIfOHshWltttqPkie5NWvCmeGZs6Mx0=' 'sha256-1O4fuWRU1eiICRZOeNsC8OG+wvn8UczUYVr9+S8F4Hs=' 'sha256-Vc5vVRic+MmyXEEindtZnnbm873b8813oN7QF3fLxT4=' 'sha256-wPt71LN5KZJaW1QgSaVYcI8s5qmeY16y5OahnHQnTZ4=' 'sha256-4QwHzQ+LdBtbekwKSCS7OOKa5E5bvkIXAbu7E4Q9i1k=' 'sha256-nw7HUmogsqt4XnzdcoPoBsPxezQoVa0E/wqZ2uYMFR0=' 'sha256-pZ8QcYk6jUkpxPv1fA90KxpQp/zRWvVJB4dUTWE/bD8=' 'sha256-DXJt9hC6lT3pAxLzbjhpEuDw/IsO2CjOp8o9+bofaaM=' 'sha256-1G5RwoRczfVhFarN1/HFrt8P1m07UZeo88NMH68WicQ=' 'sha256-2rDSKF0Wd32PRkfz2h+kOnntFrGavyjLVxmFhwEKPZo=' 'sha256-V+ovW4P+Bsur3ABX6Rwl4mnIWG4ZDk27mmZ/456TXTM=' 'sha256-2MRNokPDba0gFkNvx4G2l+R/KZmA4r8cn4Zkvs/iYx4=' 'sha256-xduwOkZxXOHbjFANuV//2P772QF2Gspn6NM5de1t7X0=' 'sha256-0YczGBmaK7g5pCD0vs8F3o4nmj6vOCttyg0s1mcswoo=' 'sha256-mbpYwDbNdXfum298RqVuLo/G7OcaGmHugSxwqHjPOhw=' 'sha256-TVbgBsAZBHDFmDD+28KUI6dvIMx4nhF8QOzZmuLhUII=' 'sha256-CcSHtcht8nXh2wuxo5MFbf/SbWUEfZA+Q0ybQf3QrLI=' 'sha256-XrAACr+hjey96cgArCNAEOnEH6drb8g2p77osKkJVyg=' 'sha256-UHnPrEHkZfRJGYTYvwws/Y+eVrJso+5SaOmIpVyz0a4=' 'sha256-ZiJ2ehWkeQ2kPwkquoWOoNcoE26X9gJ3zQBeGRyfWho='; script-src 'sha256-psinAqVaXumPOjuGbdXKi/NFSXDLk5gPGhz5uuxsDkM='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="NightWatch night operations dashboard: 14 scan/fix cycles, 3 findings, 2 fixed and verified, 1 unsafe finding left open. Checkpoint resume after host restarts.">
 <title>NightWatch — Night Operations Dashboard</title>
@@ -263,7 +263,7 @@
 </style>
 </head>
 <body>
-<canvas id="sky" aria-hidden="true"></canvas>
+<canvas id="sky" role="presentation"></canvas>
 <div class="scene s1" data-scene="1" aria-hidden="true"></div>
 <div class="scene s2" data-scene="2" aria-hidden="true"></div>
 <div class="scene s3" data-scene="3" aria-hidden="true"></div>
@@ -674,7 +674,7 @@
     entries.forEach(function(e){
       if (!e.isIntersecting || counted.has(e.target)) return;
       counted.add(e.target);
-      var target = parseInt(e.target.dataset.count, 10), t0 = null;
+      var target = Number.parseInt(e.target.dataset.count, 10), t0 = null;
       if (reduced){ e.target.textContent = target; return; }
       function step(ts){
         if (!t0) t0 = ts;

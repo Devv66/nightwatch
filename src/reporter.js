@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 
 function escapeHtml(text) {
   return String(text)
@@ -207,6 +208,28 @@ function buildFindingCards(findings, statusById) {
     .join('');
 }
 
+function cspHash(text) {
+  return "'sha256-" + createHash('sha256').update(text, 'utf8').digest('base64') + "'";
+}
+
+// The report is a single self-contained file, so its inline style and script
+// are allowed by content hash, never by a blanket inline allowance. The
+// hashes are computed from the finished HTML, so they stay correct whatever
+// the findings are.
+function applyCspHashes(html) {
+  const styleHashes = [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => cspHash(m[1]));
+  const attrValues = [...new Set([...html.matchAll(/ style="([^"]*)"/g)].map((m) => m[1]))];
+  const attrHashes = attrValues.map(cspHash);
+  const scriptHashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => cspHash(m[1]));
+  const csp =
+    "default-src 'none'; style-src 'unsafe-hashes' " +
+    [...styleHashes, ...attrHashes].join(' ') +
+    '; script-src ' +
+    scriptHashes.join(' ') +
+    "; img-src data:; base-uri 'none'; form-action 'none'";
+  return html.replace('__NIGHTWATCH_CSP__', csp);
+}
+
 export function buildHtmlReport(state) {
   state = state || { target: '(unknown)', findings: [] };
   const findings = state.findings || [];
@@ -290,12 +313,12 @@ export function buildHtmlReport(state) {
     )
     .join('');
 
-  return `<!DOCTYPE html>
+  const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="__NIGHTWATCH_CSP__">
 <meta name="referrer" content="no-referrer">
 <title>NightWatch Morning Report - Night Operations Console</title>
 <style>
@@ -780,7 +803,7 @@ export function buildHtmlReport(state) {
   var counters = document.querySelectorAll('.counter-value[data-count]');
   if (!reduced && counters.length) {
     counters.forEach(function (el) {
-      var target = parseInt(el.getAttribute('data-count'), 10) || 0;
+      var target = Number.parseInt(el.getAttribute('data-count'), 10) || 0;
       if (target === 0) return;
       var start = null;
       var duration = 900;
@@ -1103,6 +1126,7 @@ export function buildHtmlReport(state) {
 </script>
 </body>
 </html>`;
+  return applyCspHashes(html);
 }
 
 export function writeReports(state, runsDir) {
